@@ -176,6 +176,18 @@ input:focus, select:focus { border-color: var(--primary); }
 .pill.attention { color: var(--warn); }
 .pill.advice { color: var(--info); }
 .pill.insight { color: var(--good); }
+.pill.guideline { color: var(--stage-rem); }
+
+.rec-group {
+  margin: 20px 0 10px;
+  color: var(--muted);
+  font: 400 11px/14px var(--font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.rec-group:first-child { margin-top: 0; }
+.notes { margin: 12px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
+.notes li + li { margin-top: 6px; }
 
 .breakdown { display: grid; gap: 12px; }
 .bar-row {

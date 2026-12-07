@@ -303,7 +303,7 @@ async function loadInsights() {
   const data = await request("/api/insights");
   const corr = clear($("correlations"));
   if (data.correlations.length === 0) {
-    corr.append(h("p", { class: "muted" }, "Not enough data yet: correlations need at least 7 nights with daily context."));
+    corr.append(h("p", { class: "muted" }, "No personal patterns yet."));
   } else {
     const body = h("tbody");
     data.correlations.forEach((c) => body.append(h("tr", {},
@@ -311,13 +311,28 @@ async function loadInsights() {
       h("td", {}, `${c.strength}, ${c.direction}`))));
     corr.append(h("table", {}, h("thead", {}, h("tr", {}, ...["Factor", "r", "Nights", "p", "Relation to sleep score"].map((t) => h("th", {}, t)))), body));
   }
+  if (data.pattern_notes.length > 0) {
+    corr.append(h("ul", { class: "notes" }, ...data.pattern_notes.map((note) => h("li", {}, note))));
+  }
   $("disclaimer").textContent = data.disclaimer;
 
   const recs = clear($("recommendations"));
-  data.recommendations.forEach((r) => recs.append(h("div", { class: "rec" },
-    h("h3", {}, r.title, h("span", { class: `pill ${r.level}` }, r.level)),
-    h("p", {}, r.text), h("p", { class: "evidence" }, r.evidence))));
+  REC_GROUPS.forEach(([group, heading]) => {
+    const items = data.recommendations.filter((r) => r.group === group);
+    if (items.length === 0) return;
+    recs.append(h("h3", { class: "rec-group" }, heading));
+    items.forEach((r) => recs.append(h("div", { class: "rec" },
+      h("h3", {}, r.title, h("span", { class: `pill ${r.level}` }, r.level)),
+      h("p", {}, r.text), h("p", { class: "evidence" }, r.evidence))));
+  });
 }
+
+// Order and headings of the recommendation blocks (the `group` field comes from insights.py).
+const REC_GROUPS = [
+  ["sleep", "From your sleep measurements"],
+  ["habits", "From general guidelines"],
+  ["patterns", "Patterns in your own data"],
+];
 
 // ---------- user actions --------------------------------------------------------------------
 

@@ -23,6 +23,17 @@ LONG_LATENCY_MIN = 30.0
 LOW_EFFICIENCY = 0.85
 ODI_ATTENTION_NIGHTS = 2         # nights with an elevated desaturation index in the window
 
+# --- guideline rules on the daily context ------------------------------------------
+# General sleep-hygiene guidance that applies to anyone, so (unlike the personal patterns
+# below) it does not need weeks of data or day-to-day variation to say something.
+MIN_CONTEXT_DAYS = 3             # logged days in the window before a habit is judged at all
+LATE_CAFFEINE_SHARE = 0.5        # caffeine after 14:00 on at least half of the logged days
+ALCOHOL_UNITS_PER_WEEK = 14      # UK Chief Medical Officers' low-risk drinking guideline
+HIGH_STRESS = 4                  # 4 or 5 on the 1-5 scale
+HIGH_STRESS_SHARE = 0.5          # ... on at least half of the logged days
+LOW_STEPS = 5000                 # common cut-off for a "sedentary" day (Tudor-Locke et al.)
+SEVERAL_HABITS = 3               # this many guideline rules at once -> one extra summary note
+
 FACTOR_LABELS = {
     "steps": "Steps during the day",
     "caffeine_cups": "Caffeinated drinks after 14:00",
@@ -96,8 +107,103 @@ def correlations(table: pd.DataFrame) -> list[dict]:
     return sorted(results, key=lambda c: -abs(c["r"]))
 
 
-def _rec(rec_id: str, level: str, title: str, text: str, evidence: str) -> dict:
-    return {"id": rec_id, "level": level, "title": title, "text": text, "evidence": evidence}
+# Which block of the page a recommendation belongs to: measured sleep, general habits, or patterns in the user's own data.
+GROUP_BY_LEVEL = {"guideline": "habits", "insight": "patterns"}
+
+
+def _rec(rec_id: str, level: str, title: str, text: str, evidence: str, group: str | None = None) -> dict:
+    return {"id": rec_id, "level": level, "group": group or GROUP_BY_LEVEL.get(level, "sleep"),
+            "title": title, "text": text, "evidence": evidence}
+
+
+def guideline_recommendations(recent: pd.DataFrame) -> list[dict]:
+    """Advice from the diary itself, compared with general guidelines (not with the user's other days).
+
+    A factor is only judged when it was logged on at least MIN_CONTEXT_DAYS of the recent
+    nights: one heavy evening is not a habit.
+    """
+    out: list[dict] = []
+
+    caffeine = recent["caffeine_cups"].dropna()
+    if len(caffeine) >= MIN_CONTEXT_DAYS:
+        late_days = int((caffeine >= 1).sum())
+        if late_days / len(caffeine) >= LATE_CAFFEINE_SHARE:
+            out.append(_rec(
+                "late-caffeine", "guideline", "Move caffeine earlier in the day",
+                "Caffeine stays in the body for many hours and can make it harder to fall asleep and sleep deeply. "
+                "Try to have your last coffee, tea or energy drink before 14:00.",
+                f"Caffeine after 14:00 on {late_days} of {len(caffeine)} logged days (average {caffeine.mean():.1f} drinks).",
+            ))
+
+    alcohol = recent["alcohol_units"].dropna()
+    if len(alcohol) >= MIN_CONTEXT_DAYS:
+        per_week = alcohol.mean() * 7
+        if per_week > ALCOHOL_UNITS_PER_WEEK:
+            out.append(_rec(
+                "alcohol", "guideline", "Drink less alcohol, especially in the evening",
+                "Alcohol can make you fall asleep faster, but it breaks up sleep in the second half of the night and reduces REM sleep. "
+                "Alcohol-free days and stopping a few hours before bed help.",
+                f"Average {alcohol.mean():.1f} units a day on {len(alcohol)} logged days, about {per_week:.0f} units a week "
+                f"(low-risk guideline: at most {ALCOHOL_UNITS_PER_WEEK} a week).",
+            ))
+
+    stress = recent["stress"].dropna()
+    if len(stress) >= MIN_CONTEXT_DAYS:
+        high_days = int((stress >= HIGH_STRESS).sum())
+        if high_days / len(stress) >= HIGH_STRESS_SHARE:
+            out.append(_rec(
+                "high-stress", "guideline", "Make room to unwind before bed",
+                "Stress keeps the body alert at night. A fixed wind-down time, writing tomorrow's worries on paper, "
+                "or a short walk or breathing exercise in the evening can help. If stress stays high, talking to someone you trust helps too.",
+                f"Stress level {HIGH_STRESS} or 5 on {high_days} of {len(stress)} logged days.",
+            ))
+
+    steps = recent["steps"].dropna()
+    if len(steps) >= MIN_CONTEXT_DAYS and steps.mean() < LOW_STEPS:
+        out.append(_rec(
+            "low-activity", "guideline", "Move more during the day",
+            "People who are more active during the day usually fall asleep more easily. A daily walk, ideally in daylight, is a good start.",
+            f"Average {steps.mean():.0f} steps a day on {len(steps)} logged days (below {LOW_STEPS} counts as a sedentary day).",
+        ))
+
+    if len(out) >= SEVERAL_HABITS:
+        titles = ", ".join(r["id"].replace("-", " ") for r in out)
+        out.insert(0, _rec(
+            "several-habits", "attention", "Several habits that affect sleep at the same time",
+            "Your diary shows several habits that are known to make sleep worse. Changing one of them at a time, "
+            "for a week or two, makes it easier to see what helps.",
+            f"{len(out)} guideline rules apply to your recent days: {titles}.",
+            group="habits",
+        ))
+    return out
+
+
+def pattern_notes(table: pd.DataFrame, corr: list[dict]) -> list[str]:
+    """Explain, factor by factor, why no personal pattern is shown yet.
+
+    Mirrors the conditions in `correlations` so the page never stays silent without a reason.
+    """
+    if table.empty:
+        return []
+    found = {c["factor"]: c for c in corr}
+    notes: list[str] = []
+    not_logged: list[str] = []
+    for factor, label in FACTOR_LABELS.items():
+        if factor == "bedtime_hour":
+            continue  # measured, not logged: always present
+        pair = table[["score", factor]].dropna()
+        if pair.empty:
+            not_logged.append(label)
+        elif len(pair) < MIN_NIGHTS_FOR_CORRELATION:
+            notes.append(f"{label}: logged on {len(pair)} night(s); at least {MIN_NIGHTS_FOR_CORRELATION} are needed to look for a pattern.")
+        elif pair[factor].nunique() < 2:
+            notes.append(f"{label}: the same value on every logged day, so its link with your sleep cannot be measured. "
+                         "A pattern needs days that differ.")
+        elif factor in found and len(pair) < MIN_NIGHTS_FOR_PERSONAL_RULE:
+            notes.append(f"{label}: {len(pair)} nights so far; a personal pattern is reported from {MIN_NIGHTS_FOR_PERSONAL_RULE} nights on.")
+    if not_logged:
+        notes.append("Not logged yet: " + ", ".join(not_logged) + ". Add them in the Daily context form below.")
+    return notes
 
 
 def recommendations(table: pd.DataFrame, corr: list[dict]) -> list[dict]:
@@ -155,6 +261,8 @@ def recommendations(table: pd.DataFrame, corr: list[dict]) -> list[dict]:
             f"{odi_nights} of the last {n} nights had 5 or more desaturation events per hour.",
         ))
 
+    out.extend(guideline_recommendations(recent))
+
     for c in corr:
         if c["notable"]:
             out.append(_rec(
@@ -180,5 +288,6 @@ def build_insights(nights: list[dict], context: dict[str, dict]) -> dict:
         "nights_analyzed": int(len(table)),
         "correlations": corr,
         "recommendations": recommendations(table, corr),
+        "pattern_notes": pattern_notes(table, corr),
         "disclaimer": DISCLAIMER,
     }

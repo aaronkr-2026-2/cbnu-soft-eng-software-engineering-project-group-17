@@ -172,7 +172,7 @@ def test_clearing_demo_data_keeps_imported_nights_and_user_context(client, sampl
 
 def test_insights_on_an_empty_database(client):
     body = client.get("/api/insights").json()
-    assert body == {"nights_analyzed": 0, "correlations": [], "recommendations": [], "disclaimer": body["disclaimer"]}
+    assert body == {"nights_analyzed": 0, "correlations": [], "recommendations": [], "pattern_notes": [], "disclaimer": body["disclaimer"]}
 
 
 def test_insights_after_seeding_has_correlations_and_recommendations(client):
@@ -183,6 +183,19 @@ def test_insights_after_seeding_has_correlations_and_recommendations(client):
     factors = {c["factor"] for c in body["correlations"]}
     assert {"caffeine_cups", "alcohol_units", "stress"} <= factors
     assert all(-1 <= c["r"] <= 1 for c in body["correlations"])
+
+
+def test_reviewer_scenario_through_the_api(client):
+    """Feedback round 1, point 8: ten days of heavy habits must not end in 'keep your routine'."""
+    client.post("/api/demo/seed", json={"nights": 10, "seed": 4})
+    for night in client.get("/api/nights").json():
+        heavy = {"steps": 100, "caffeine_cups": 5, "alcohol_units": 5, "stress": 5}
+        assert client.put(f"/api/context/{night['night_date']}", json=heavy).status_code == 200
+    body = client.get("/api/insights").json()
+    found = {r["id"] for r in body["recommendations"]}
+    assert {"several-habits", "late-caffeine", "alcohol", "high-stress", "low-activity"} <= found
+    assert "on-track" not in found
+    assert any("same value on every logged day" in note for note in body["pattern_notes"])
 
 
 def test_forecast_is_empty_without_data_and_filled_after_seeding(client):
