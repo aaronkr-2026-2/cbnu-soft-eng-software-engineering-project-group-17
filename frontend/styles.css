@@ -242,8 +242,36 @@ td { font-variant-numeric: tabular-nums; }
   margin: 8px 0;
 }
 
-#status { min-height: 20px; color: var(--muted); font: 12px/20px var(--font-mono); }
+#status {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  min-height: 20px;
+  background: var(--bg);
+  color: var(--muted);
+  font: 12px/20px var(--font-mono);
+}
 #status.error { color: var(--bad); }
+
+.form-error {
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--bad);
+  border-radius: var(--radius-sm);
+  background: rgba(244, 63, 94, 0.08);
+  color: var(--bad);
+  font-size: 13px;
+}
+
+a { color: var(--accent); }
+.links { display: flex; flex-wrap: wrap; gap: 16px; }
+.format-table code, .notice code { font: 12px var(--font-mono); color: var(--text); }
+button.ghost, .button.ghost {
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.08);
+  color: var(--muted);
+  text-decoration: none;
+}
 
 pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 var(--font-mono); }
 

@@ -165,7 +165,11 @@ def recommendations(table: pd.DataFrame, corr: list[dict]) -> list[dict]:
             ))
 
     if not out:
-        out.append(_rec("on-track", "info", "Nothing stands out", "No rule was triggered by your recent nights. Keep your routine.", f"Checked the last {n} nights."))
+        out.append(_rec(
+            "on-track", "info", "No problems in your sleep measurements",
+            "Sleep length, bedtime regularity, deep sleep, time to fall asleep and time awake in bed look fine for the last nights.",
+            f"Checked the last {n} nights.",
+        ))
     return out
 
 

@@ -7,6 +7,7 @@
  */
 
 const STAGE_LEVEL = { deep: 0, light: 1, rem: 2, wake: 3 };
+const MAX_ALARM_WINDOW_MIN = 90;  // same limit as MAX_WINDOW_MIN in backend/app/services/alarm.py
 const STAGE_LABEL = ["Deep", "Light", "REM", "Awake"];
 
 let nights = [];      // night summaries, oldest first
@@ -56,14 +57,21 @@ async function request(path, options) {
   return response.status === 204 ? null : response.json();
 }
 
-/** Run an async action, showing progress and errors in the status line. */
-async function run(button, message, action) {
+/**
+ * Run an async action, showing progress and errors in the status line.
+ * `errorId` names a box next to the form that started the action: the error is shown there
+ * too, because the status line is out of sight when the form is further down the page.
+ */
+async function run(button, message, action, errorId = null) {
+  const errorBox = errorId ? $(errorId) : null;
+  if (errorBox) errorBox.hidden = true;
   if (button) button.disabled = true;
   setStatus(message);
   try {
     await action();
   } catch (error) {
     setStatus(error.message, true);
+    if (errorBox) { errorBox.textContent = error.message; errorBox.hidden = false; }
   } finally {
     if (button) button.disabled = false;
   }
@@ -117,6 +125,8 @@ async function showNight(id) {
   const endText = current.summary.final_wake_time || current.end;
   $("alarm-end").value = endText;
   $("alarm-start").value = toLocalInput(new Date(new Date(`${endText}:00`).getTime() - 30 * 60000));
+  $("alarm-end").min = $("alarm-start").value;
+  $("alarm-error").hidden = true;
   clear($("alarm-result"));
   $("ctx-date").value = current.night_date;
 }
@@ -262,8 +272,17 @@ function alarmBox(title, alarm) {
   return h("div", { class: "tile" }, h("div", { class: "label" }, title), h("div", { class: "value" }, timeOf(alarm.time)), h("div", {}, where));
 }
 
+/** Check the window in the browser first; the server checks it again (the API can be called without this page). */
+function checkAlarmWindow(startText, endText) {
+  if (!startText || !endText) throw new Error("Choose both the start and the end of the wake-up window.");
+  const minutes = (new Date(endText) - new Date(startText)) / 60000;
+  if (minutes <= 0) throw new Error("The window must end after it starts.");
+  if (minutes > MAX_ALARM_WINDOW_MIN) throw new Error(`The window can be at most ${MAX_ALARM_WINDOW_MIN} minutes long.`);
+}
+
 async function simulateAlarm(event) {
   event.preventDefault();
+  checkAlarmWindow($("alarm-start").value, $("alarm-end").value);
   const body = { window_start: $("alarm-start").value, window_end: $("alarm-end").value };
   const result = await request(`/api/nights/${current.id}/smart-alarm`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
@@ -324,11 +343,13 @@ $("file-import").addEventListener("change", async (e) => {
     await loadAll(result.id);
     const notes = [result.replaced_existing ? "Replaced the existing night with the same date." : "", ...result.warnings].filter(Boolean);
     setStatus(`Imported night ${result.night_date}. ${notes.join(" ")}`);
-  });
+  }, "import-error");
 });
 
 $("night-select").addEventListener("change", (e) => run(null, "Loading night...", async () => { await showNight(e.target.value); setStatus(""); }));
-$("alarm-form").addEventListener("submit", (e) => run(null, "Simulating...", () => simulateAlarm(e)));
+$("alarm-form").addEventListener("submit", (e) => run(null, "Simulating...", () => simulateAlarm(e), "alarm-error"));
+// The end picker cannot go before the start, so the most common mistake is hard to make.
+$("alarm-start").addEventListener("change", () => { $("alarm-end").min = $("alarm-start").value; });
 
 $("context-form").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -340,7 +361,7 @@ $("context-form").addEventListener("submit", (e) => {
     await request(`/api/context/${$("ctx-date").value}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     await loadInsights();
     setStatus(`Saved context for ${$("ctx-date").value}.`);
-  });
+  }, "context-error");
 });
 
 $("model-details").addEventListener("toggle", async (e) => {

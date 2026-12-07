@@ -56,6 +56,18 @@ def test_alarm_window_must_end_after_start():
         simulate_alarm(epochs(["deep"] * 5), *window("06:04", "06:00"))
 
 
+def test_alarm_window_of_zero_length_is_rejected():
+    with pytest.raises(ValueError, match="after"):
+        simulate_alarm(epochs(["light"] * 5), *window("06:02", "06:02"))
+
+
+def test_alarm_window_longer_than_limit_is_rejected():
+    eps = epochs(["light"] * 120)
+    assert simulate_alarm(eps, *window("06:00", "07:30"))["smart_alarm"]["time"] == "2026-03-02T06:00"  # exactly 90 min: allowed
+    with pytest.raises(ValueError, match="at most 90 minutes"):
+        simulate_alarm(eps, *window("06:00", "07:31"))
+
+
 def test_alarm_ignores_timezone_info():
     a = datetime.fromisoformat("2026-03-02T06:00:00+09:00")
     b = datetime.fromisoformat("2026-03-02T06:04:00+09:00")

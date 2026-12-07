@@ -18,6 +18,13 @@ def test_frontend_is_served_at_the_root(client):
     assert "Sheepcounter" in response.text
 
 
+def test_sample_csv_is_served_and_can_be_imported(client):
+    response = client.get("/sample_night.csv")
+    assert response.status_code == 200
+    assert response.text.startswith("timestamp,heart_rate")
+    assert upload(client, response.content).status_code == 200
+
+
 # ----- import ------------------------------------------------------------------------
 
 def test_import_returns_a_summary_and_stores_the_night(client, sample_nights):
@@ -133,6 +140,15 @@ def test_smart_alarm_rejects_a_window_outside_the_night(client, sample_nights):
     )
     assert response.status_code == 422
     assert "outside" in response.json()["detail"]
+
+
+def test_smart_alarm_rejects_an_end_before_the_start(client, sample_nights):
+    night_id = upload(client, csv_bytes(sample_nights[0]["data"])).json()["id"]
+    stored = client.get(f"/api/nights/{night_id}").json()
+    start, end = stored["epochs"][40]["t"], stored["epochs"][10]["t"]
+    response = client.post(f"/api/nights/{night_id}/smart-alarm", json={"window_start": start, "window_end": end})
+    assert response.status_code == 422
+    assert "after it starts" in response.json()["detail"]
 
 
 # ----- demo data and analytics -----------------------------------------------------------------
