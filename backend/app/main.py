@@ -1,5 +1,6 @@
 """FastAPI application: JSON API under /api and the static web interface at /."""
 import logging
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -14,6 +15,7 @@ from .routers import analytics, context, demo, nights
 from .services import staging
 
 log = logging.getLogger("sheepcounter")
+logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s: %(message)s")
 
 
 @asynccontextmanager
@@ -43,6 +45,19 @@ app = FastAPI(
     openapi_url=None if config.IS_PRODUCTION else "/openapi.json",
 )
 app.middleware("http")(owner_cookie_middleware)
+
+
+@app.middleware("http")
+async def timing(request: Request, call_next):
+    """Measure every API call: a Server-Timing header (shown in the browser's DevTools, Network -> Timing)
+    and a log line (Render -> Logs). Added to find out why removing demo data was slow (issue F9)."""
+    started = time.perf_counter()
+    response = await call_next(request)
+    ms = (time.perf_counter() - started) * 1000
+    if request.url.path.startswith("/api/"):
+        response.headers["Server-Timing"] = f"app;dur={ms:.0f}"
+        log.info("%s %s -> %s in %.0f ms", request.method, request.url.path, response.status_code, ms)
+    return response
 
 
 @app.exception_handler(ConnectionFailure)

@@ -12,6 +12,19 @@ def test_health(client):
     assert client.get("/api/health").json() == {"status": "ok"}
 
 
+def test_api_responses_report_server_time(client):
+    """Issue F9: the time the server spent is visible in DevTools (Network -> Timing)."""
+    assert client.get("/api/nights").headers["server-timing"].startswith("app;dur=")
+    assert "server-timing" not in client.get("/").headers  # static files are not measured
+
+
+def test_seeding_twice_replaces_the_demo_nights(client):
+    client.post("/api/demo/seed", json={"nights": 5, "seed": 1})
+    client.post("/api/demo/seed", json={"nights": 5, "seed": 2})
+    assert len(client.get("/api/nights").json()) == 5
+    assert len(client.get("/api/context").json()) == 5
+
+
 def test_frontend_is_served_at_the_root(client):
     response = client.get("/")
     assert response.status_code == 200

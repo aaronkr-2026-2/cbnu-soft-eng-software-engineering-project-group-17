@@ -48,6 +48,21 @@ def save_night(db, owner: str, night: dict) -> dict:
     return _clean(db.nights.find_one(key, {"epochs": 0}))
 
 
+def save_demo(db, owner: str, nights: list[dict], contexts: list[dict]) -> None:
+    """Save generated nights and their context with four database calls in total.
+
+    Before, each night cost four round trips (replace + read back, for the night and for its
+    context): 112 for 28 demo nights. Now: remove this visitor's records for those dates, then
+    insert all new ones at once. As before, a demo night replaces a night with the same date.
+    """
+    expires = _expiry()
+    dates = [n["night_date"] for n in nights]
+    db.nights.delete_many({"owner_id": owner, "night_date": {"$in": dates}})
+    db.nights.insert_many([{**n, "owner_id": owner, "expires_at": expires} for n in nights])
+    db.daily_context.delete_many({"owner_id": owner, "date": {"$in": [c["date"] for c in contexts]}})
+    db.daily_context.insert_many([{**c, "owner_id": owner, "expires_at": expires} for c in contexts])
+
+
 def get_night(db, owner: str, night_id: str) -> dict | None:
     oid = _oid(night_id)
     return _clean(db.nights.find_one({"_id": oid, "owner_id": owner})) if oid else None

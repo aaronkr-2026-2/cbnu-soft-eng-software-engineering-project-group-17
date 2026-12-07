@@ -21,12 +21,13 @@ def seed_demo(body: DemoRequest | None = None, db=Depends(get_db), owner: str = 
     body = body or DemoRequest()
     last_night = date.today() - timedelta(days=1)
     ensure_room(db, owner, {(last_night - timedelta(days=i)).isoformat() for i in range(body.nights)})
-    created = []
+    nights, contexts = [], []
     for night in generate_nights(body.nights, body.seed, last_night):
         document = build_night_document(night["data"], source="synthetic")
-        saved = repository.save_night(db, owner, document)
-        repository.upsert_context(db, owner, saved["night_date"], night["factors"].as_context(), source="synthetic")
-        created.append(saved["night_date"])
+        nights.append(document)
+        contexts.append({"date": document["night_date"], "source": "synthetic", **night["factors"].as_context()})
+    repository.save_demo(db, owner, nights, contexts)
+    created = [n["night_date"] for n in nights]
     return {"nights_created": len(created), "first": created[0], "last": created[-1], "synthetic": True}
 
 

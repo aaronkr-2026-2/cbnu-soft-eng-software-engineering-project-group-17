@@ -353,16 +353,39 @@ const REC_GROUPS = [
 
 // ---------- user actions --------------------------------------------------------------------
 
-$("btn-demo").addEventListener("click", (e) => run(e.currentTarget, "Generating demo nights...", async () => {
-  await request("/api/demo/seed", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nights: 28 }) });
-  await loadAll();
-}));
+/** Show on the button that something is happening, and put the label back afterwards. */
+async function busy(button, label, action) {
+  const original = button.textContent;
+  button.textContent = label;
+  try { await action(); } finally { button.textContent = original; }
+}
 
-$("btn-clear").addEventListener("click", (e) => run(e.currentTarget, "Removing demo data...", async () => {
-  const result = await request("/api/demo", { method: "DELETE" });
-  await loadAll();
-  setStatus(`Removed ${result.nights_deleted} synthetic night(s).`);
-}));
+$("btn-demo").addEventListener("click", (e) => {
+  const button = e.currentTarget;
+  run(button, "Generating 28 demo nights (a few seconds on the free server)...", () => busy(button, "Generating...", async () => {
+    await request("/api/demo/seed", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nights: 28 }) });
+    await loadAll();
+  }));
+});
+
+// Removing is shown at once (optimistic): the dashboard disappears before the server answers.
+// The request still has to happen, because the nights are stored in the database; if it fails,
+// loadAll() brings the real state back and the error is shown.
+$("btn-clear").addEventListener("click", (e) => {
+  const button = e.currentTarget;
+  const onlyDemo = nights.length > 0 && nights.every((n) => n.source === "synthetic");
+  if (onlyDemo) { $("dashboard").hidden = true; $("empty").hidden = false; }
+  run(button, "Removing demo data...", () => busy(button, "Removing...", async () => {
+    try {
+      const result = await request("/api/demo", { method: "DELETE" });
+      await loadAll();
+      setStatus(`Removed ${result.nights_deleted} synthetic night(s).`);
+    } catch (error) {
+      await loadAll().catch(() => {});
+      throw error;
+    }
+  }));
+});
 
 $("file-import").addEventListener("change", async (e) => {
   const file = e.target.files[0];
