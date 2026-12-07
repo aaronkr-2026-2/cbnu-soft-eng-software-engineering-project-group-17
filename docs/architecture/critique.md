@@ -21,6 +21,10 @@ model, every query and every endpoint.
 **Fix:** Alpha. Add an owner to both collections and make the unique indexes compound
 (`owner + night_date`) *before* there is data to migrate.
 
+**Status 2026-12-07 (feedback round 1):** done as an anonymous sandbox per browser, with
+compound indexes, storage caps, rate limits and a 7-day TTL ([ADR 004](adr/004-visitor-sandbox.md)).
+Still isolation, not authentication — severity lowered to **high** until accounts exist.
+
 ## 2. A model that has never seen reality — **critical**
 
 The RandomForest is trained on nights produced by `synthetic.py` and evaluated on more nights
@@ -33,6 +37,12 @@ it acceptable for a prototype and completely unacceptable for anything else.
 
 **Fix:** Alpha. One real night with the wearable's own stage labels, agreement reported
 whatever it turns out to be. A low number published honestly is worth more than this one.
+
+**Status 2026-12-07 (feedback round 1):** done. Trained and tested per person on 29 real nights
+(Walch et al. 2019): κ 0.39. The simulator-trained model reaches κ 0.08 on the same minutes,
+which confirms this item was right ([ADR 005](adr/005-real-training-data.md),
+[walch.md](../data/walch.md)). Remaining: one dataset, one watch, healthy adults only; demo
+nights still use the simulator model.
 
 ## 3. The forecast is the most confident number and the least supported — **high**
 

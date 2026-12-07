@@ -45,6 +45,11 @@ irresponsible.
 and the README reports staging agreement on at least one real night, whatever that number
 turns out to be.
 
+**Status (feedback round 1, Dec 2026):** nights are separated per visitor by an anonymous
+sandbox (ADR 004; real accounts still open), write endpoints are rate-limited, and the README
+reports agreement on 29 real nights (κ 0.39, ADR 005). Both parts of the criterion are met;
+accounts and structured logging remain.
+
 ---
 
 ## Beta — "more signals, real feedback" (weeks 11–13)
@@ -53,11 +58,11 @@ turns out to be.
 
 | Feature | Why |
 |---|---|
-| Daily energy / mood rating by the user | Without ground truth the forecast can never be calibrated or evaluated |
+| Daily energy / mood rating by the user — **started**: a 1–5 "how rested" rating per night, compared with the sleep score | Without ground truth the forecast can never be calibrated or evaluated |
 | Replace the forecast formula with a model fitted on that rating, reported honestly | Turns the weakest part of the MVP into something measurable |
 | Live wearable sync: a companion app reading Health Connect (Android) or HealthKit (iOS) | Apple and Google have no server-side API for sleep data; the only supported route is an app on the phone |
-| Import of more vendor formats (Fitbit, Garmin, Samsung Health exports) | One CSV format is a barrier for anyone who does not want to convert files |
-| Report export (PDF) and a shareable link to a single night | Asked for so a night can be shown to a doctor; needs auth first |
+| Import of more vendor formats (Fitbit, Garmin, Samsung Health exports) — **Samsung Health started** (local conversion script, not yet tested on a real export) | One CSV format is a barrier for anyone who does not want to convert files |
+| Report export (PDF) and a shareable link to a single night — **weekly report with print / save as PDF done**; sharing needs accounts | Asked for so a night can be shown to a doctor; needs auth first |
 | CI (tests on every push) + API documentation pass | Course milestone, week 13 |
 
 **Success criterion:** at least 14 nights of real data with user-reported energy, and a

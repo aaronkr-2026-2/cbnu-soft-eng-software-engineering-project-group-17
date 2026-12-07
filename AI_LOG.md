@@ -113,3 +113,26 @@ I made and can explain.
 Claude checked `git log` and found no commit that fixed the deploy (the deploy files were last
 changed on 2026-10-15, before the deploy), so it stopped and asked instead of inventing a code
 fix. That is why Milestone 2 is based on the deployment conversation, not on a commit.
+
+---
+
+## Feedback round 1: fixes for the reviewer's eight points and the Alpha items — 2026-12-07
+
+**Tool(s) used:** Claude (claude.ai, Opus 5.5) working in a cloud copy of this repository on a
+local branch `feedback-round-1` (nothing pushed), with access to the Walch et al. dataset I
+downloaded to my computer.
+
+**What I asked for:** first an opinion on the reviewer's feedback and a step-by-step plan
+(Claude Doc "Sheepcounter — step-by-step plan"), then the implementation of the whole plan:
+the eight points, the visitor sandbox and rate limits, training on a real dataset, and the
+optional features (morning rating, diary helpers, weekly report, Samsung Health import). I
+asked it to ask me when something was unclear; it asked which dataset route, how to deliver
+the result and which optional features, and I switched the import format from Apple Health
+to Samsung Health.
+
+**What I kept as-is:** TODO(Charlie) — after reviewing the commits.
+
+**What I changed or rejected, and why:** TODO(Charlie) — after reviewing the commits.
+
+**Something the AI got wrong that I had to catch:** TODO(Charlie). Claude's own list of the
+mistakes it found and fixed during the session is in `docs/feedback/round-1-changes.md`.

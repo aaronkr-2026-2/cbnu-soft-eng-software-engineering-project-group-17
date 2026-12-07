@@ -44,8 +44,9 @@ What works end to end today:
 | Next-day energy forecast (transparent formula) | done |
 | Smart alarm (replay of a recorded night) | done |
 | Web interface (charts, forms, dark mode) | done |
-| Tests (81) | done |
-| Authentication, multi-user, live wearable sync, audio monitoring, blood pressure | **not built** — see [ROADMAP.md](ROADMAP.md) |
+| Tests (156) | done |
+| **Feedback round 1** (Dec 2026): plain-language explanations, guideline advice from the diary, per-visitor sandbox, rate limits, model trained on real nights, morning rating, weekly report, Samsung Health conversion — see [docs/feedback/](docs/feedback/) | done |
+| Accounts (login), live wearable sync, audio monitoring, blood pressure | **not built** — see [ROADMAP.md](ROADMAP.md) |
 
 ---
 
@@ -86,11 +87,18 @@ saves it to `backend/app/model_store/`. The Docker image does this at build time
 ### First steps in the interface
 
 1. **Load demo data** — generates 28 synthetic nights with their daily context.
-2. Pick a night in **Night detail** to see the hypnogram, vitals and the score breakdown.
-3. Press **Simulate** under *Smart alarm*.
-4. Look at **Insights** — correlations appear once there are at least 7 nights with context.
-5. **Import CSV** with your own night, or with `sample_data/sample_night.csv`.
-6. **Remove demo data** deletes only the synthetic records; imported nights stay.
+2. Read **Night detail**: a one-sentence summary, Good / Could be better / Needs attention on
+   each metric, and a glossary. **Detailed view** (top right) adds the vitals chart, the score
+   breakdown and the statistics.
+3. Rate the morning (**How rested did you feel?**) and press **Simulate** under *Smart alarm*.
+4. Look at **Insights** and **Recommendations** — advice from general guidelines appears after
+   3 diary days, personal patterns after 7–14 nights.
+5. **Report** compares the last 7 days with the 7 before; it can be printed or saved as PDF.
+6. **Import CSV** with your own night, or with **Sample CSV** (top bar).
+7. **Remove demo data** deletes only your synthetic records; imported nights stay.
+
+Each browser gets its own private sandbox (a cookie with a random id), and everything is
+deleted 7 days after it was saved — see [ADR 004](docs/architecture/adr/004-visitor-sandbox.md).
 
 ---
 
@@ -106,7 +114,7 @@ One row per measurement, 10 seconds to 1 minute apart. Everything is resampled t
 | `heart_rate` | **yes** | bpm | 25–220 |
 | `hrv_rmssd` | no | ms | 0–500 |
 | `spo2` | no | % | 50–100 |
-| `movement` | no | activity index | 0–100 |
+| `movement` | no | activity index (see below) | 0–100 |
 | `resp_rate` | no | breaths per minute | 2–60 |
 
 Ranges are in `VALID_RANGES` in `backend/app/services/parser.py`.
@@ -119,15 +127,24 @@ Rules the parser enforces:
 - unknown columns are ignored with a warning;
 - the file must contain one night; a second import with the same night date replaces the first.
 
-The optional columns change what the app can do: without `hrv_rmssd` and `movement` the
-machine-learning model is not used and staging falls back to the rule-based method; without
-`spo2` the oxygen metrics are empty.
+The optional columns change what the app can do: with `movement` the model trained on real
+recordings stages the night (it needs heart rate and movement); without `movement` the
+rule-based method is used; without `spo2` the oxygen metrics are empty.
+
+**Movement index.** The model learned movement as computed from a wrist accelerometer: per
+minute, the standard deviation of the acceleration magnitude (in g), minus 0.002, times 500,
+clipped to 0–100 (`backend/app/services/walch.py`). Still sleep is about 0; ordinary awake
+movement 5–25. A device's own "activity" number on another scale will be misread.
+
+**From a Galaxy Watch:** [docs/data/samsung-health.md](docs/data/samsung-health.md) converts
+one night of a Samsung Health export into this format.
 
 ---
 
 ## API
 
-Interactive documentation while the app runs: <http://localhost:8000/docs>.
+Interactive documentation while the app runs locally: <http://localhost:8000/docs>. It is
+switched off in production (`ENV=production`). Every request is scoped to the visitor's cookie.
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -136,11 +153,13 @@ Interactive documentation while the app runs: <http://localhost:8000/docs>.
 | GET | `/api/nights?limit=90` | night summaries, oldest first, without per-minute data |
 | GET | `/api/nights/{id}` | one night including every epoch |
 | DELETE | `/api/nights/{id}` | delete a night |
-| POST | `/api/nights/{id}/smart-alarm` | replay the alarm (optional `window_start`, `window_end`) |
+| POST | `/api/nights/{id}/smart-alarm` | replay the alarm (optional `window_start`, `window_end`; at most 90 min) |
+| PUT | `/api/nights/{id}/rating` | how rested the user felt the next morning (`rested`: 1–5) |
 | GET | `/api/context` | all daily-context records |
 | PUT | `/api/context/{YYYY-MM-DD}` | save the context for one day |
 | GET | `/api/insights` | correlations + recommendations |
 | GET | `/api/forecast` | next-day energy forecast |
+| GET | `/api/report/weekly` | the last 7 days compared with the 7 before, in plain words |
 | GET | `/api/model-info` | how the staging model was trained and how it scored |
 | POST | `/api/demo/seed` | generate synthetic nights (`nights`, `seed`) |
 | DELETE | `/api/demo` | delete synthetic data only |
@@ -155,9 +174,11 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-81 tests, no MongoDB needed (they run against `mongomock`). They cover the CSV parser,
-the generator, staging, every night metric computed by hand, the smart alarm, the insight
-rules, the forecast and the HTTP API.
+156 tests, no MongoDB and no network needed (they run against `mongomock`). They cover the
+CSV parser, the generator, staging, every night metric computed by hand, the smart alarm, the
+insight and guideline rules, the explanations, the forecast, the weekly report, the visitor
+sandbox and rate limits, the dataset conversion and training, the Samsung Health converter
+and the HTTP API. The reviewer's eight points from feedback round 1 are tests too.
 
 ---
 
@@ -165,11 +186,13 @@ rules, the forecast and the HTTP API.
 
 This matters more than the feature list, so it is stated here rather than hidden in the code.
 
-- **The staging model has never seen a real night.** It is a RandomForest trained on nights
-  from this project's own simulator. On held-out *simulated* nights it reaches about 0.90
-  accuracy (Cohen's κ ≈ 0.84) — that number says the model learned the simulator, not that it
-  would work on you. `/api/model-info` repeats this warning. Validating against real
-  polysomnography or a wearable's own labels is on the roadmap.
+- **The staging model is right in about 59% of minutes.** It is a RandomForest trained on 29
+  real Apple Watch nights scored in a sleep lab (Walch et al. 2019) and tested on people it had
+  not seen: accuracy 59%, Cohen's κ 0.39. Always answering "light sleep" gets 55% (κ 0), the
+  app's rules κ 0.17, and the earlier model trained on the simulator only κ 0.08 on the same
+  real minutes — its old 0.90 measured the simulator. Details: [docs/data/walch.md](docs/data/walch.md).
+- **Demo nights are still staged by the simulator-trained model**, because the simulator's
+  movement signal does not look like a real watch's. They show the pipeline, not real accuracy.
 - **The demo data has relationships planted in it** (caffeine, alcohol, stress and a late
   workout all worsen simulated sleep). Correlations found in demo data are therefore
   guaranteed to exist — they demonstrate the feature, they are not a finding.
@@ -179,8 +202,13 @@ This matters more than the feature list, so it is stated here rather than hidden
   `backend/app/services/metrics.py`), not a clinical standard.
 - **SpO2 and the desaturation index are not a sleep-apnoea test.** A wearable's optical
   sensor is not an oximeter used for diagnosis.
-- **There is no authentication**, so anyone who can reach the server can read the data in it.
-  Run it locally. This is the first item in the security roadmap.
+- **There are no accounts.** Each browser gets an anonymous sandbox (a cookie), so visitors
+  cannot see each other's data, but whoever has the cookie has the data, and clearing cookies
+  starts an empty sandbox. Data is deleted after 7 days. Do not put real health data on the
+  public demo. See [ADR 004](docs/architecture/adr/004-visitor-sandbox.md).
+- **The guideline advice is general.** Thresholds (14 alcohol units a week, caffeine after
+  14:00, fewer than 5000 steps) are public-health rules of thumb, named in
+  `backend/app/services/insights.py`, not personal medical advice.
 
 ---
 
@@ -196,9 +224,10 @@ backend/
     repository.py      every database query lives here
     routers/           HTTP endpoints: nights, context, analytics, demo
     services/          the actual logic (see docs/CODE_WALKTHROUGH.md)
-  tests/               81 tests
+    model_files/       the committed model trained on real nights, and its metrics
+  tests/               156 tests
 frontend/              plain HTML/CSS/JS, Chart.js vendored locally
-docs/                  product, architecture, ADRs, code walkthrough
+docs/                  product, architecture, ADRs, code walkthrough, data, feedback
 sample_data/           an example CSV
 scripts/               helper scripts
 ```
@@ -219,6 +248,7 @@ Architecture diagrams and the critique of the current design are in
 | PyMongo | see `backend/requirements.txt` | Apache-2.0 | MongoDB driver |
 | mongomock | dev only | BSD | tests without a database |
 | Chart.js 4 | `frontend/vendor/chart.umd.min.js` | MIT (`frontend/vendor/LICENSE-chartjs.md`) | charts, vendored so the page works offline |
+| Walch et al. (2019) Apple Watch + polysomnography dataset | PhysioNet 1.0.0, [doi:10.13026/hmhs-py35](https://doi.org/10.13026/hmhs-py35) | ODC-By 1.0 | training data for the staging model (not in the repository; attribution in [docs/data/walch.md](docs/data/walch.md)) |
 
 ---
 
