@@ -156,14 +156,14 @@ async function loadForecast() {
   const data = await request("/api/forecast");
   const box = clear($("forecast"));
   if (data.energy_score === null) { box.append(h("p", { class: "muted" }, data.note)); return; }
+  box.append(h("p", { class: "lead" }, data.summary_text));
   box.append(
     h("div", {}, h("span", { class: "big-number" }, String(data.energy_score)), h("span", { class: "pill" }, `${data.label} energy`)),
     h("p", { class: "muted small" }, `For ${data.for_date}, based on night ${data.based_on_night} and ${data.nights_used} recent night(s). Confidence: ${data.confidence}.`),
   );
-  data.components.forEach((c) => {
-    box.append(barRow(c.name, c.value, c.detail));
-  });
-  box.append(h("p", { class: "muted small" }, data.note));
+  const parts = h("div", { class: "detail-only" });
+  data.components.forEach((c) => parts.append(barRow(c.name, c.value, c.detail)));
+  box.append(parts, h("p", { class: "muted small" }, data.note));
 }
 
 function barRow(label, value, detail) {
@@ -179,25 +179,37 @@ function barRow(label, value, detail) {
 
 function renderSummary(night) {
   const s = night.summary;
+  const explanation = night.explanation;
+  // [label, value, extra class, metric]: `metric` links a tile to its traffic light in night.explanation.
   const tiles = [
     ["Sleep score", show(s.score), "score"],
-    ["Time asleep", minutesToText(s.total_sleep_min)],
-    ["Efficiency", `${Math.round(s.efficiency * 100)}%`],
-    ["Fell asleep after", `${s.sleep_latency_min} min`],
-    ["Awake during night", `${s.waso_min} min (${s.awakenings}x)`],
-    ["Deep sleep", `${s.deep_min} min (${s.deep_pct}%)`],
-    ["REM sleep", `${s.rem_min} min (${s.rem_pct}%)`],
+    ["Time asleep", minutesToText(s.total_sleep_min), "", "duration"],
+    ["Efficiency", `${Math.round(s.efficiency * 100)}%`, "", "efficiency"],
+    ["Fell asleep after", `${s.sleep_latency_min} min`, "", "latency"],
+    ["Awake during night", `${s.waso_min} min (${s.awakenings}x)`, "", "waso"],
+    ["Deep sleep", `${s.deep_min} min (${s.deep_pct}%)`, "", "deep"],
+    ["REM sleep", `${s.rem_min} min (${s.rem_pct}%)`, "", "rem"],
     ["Light sleep", `${s.light_min} min (${s.light_pct}%)`],
-    ["Average heart rate", show(s.avg_hr, " bpm")],
-    ["Lowest 5-min heart rate", show(s.min_hr_5min, " bpm")],
-    ["Average HRV (RMSSD)", show(s.avg_hrv, " ms")],
-    ["Lowest SpO2", show(s.spo2_min, "%"), s.spo2_attention ? "attention" : ""],
-    ["Desaturations per hour", show(s.odi), s.spo2_attention ? "attention" : ""],
+    ["Average heart rate", show(s.avg_hr, " bpm"), "detail-only"],
+    ["Lowest 5-min heart rate", show(s.min_hr_5min, " bpm"), "detail-only"],
+    ["Average HRV (RMSSD)", show(s.avg_hrv, " ms"), "detail-only"],
+    ["Lowest SpO2", show(s.spo2_min, "%"), s.spo2_attention ? "attention" : "", "oxygen"],
+    ["Desaturations per hour", show(s.odi), `detail-only ${s.spo2_attention ? "attention" : ""}`],
   ];
+  const lights = Object.fromEntries(explanation.items.map((item) => [item.metric, item]));
   const box = clear($("tiles"));
-  tiles.forEach(([label, value, kind]) => {
-    box.append(h("div", { class: `tile ${kind || ""}` }, h("div", { class: "value" }, value), h("div", { class: "label" }, label)));
+  tiles.forEach(([label, value, kind, metric]) => {
+    const item = lights[metric];
+    const tile = h("div", { class: `tile ${kind || ""} ${item ? `light-${item.light}` : ""}` },
+      h("div", { class: "value" }, value), h("div", { class: "label" }, label));
+    if (item) tile.append(h("div", { class: "verdict" }, item.word));
+    box.append(tile);
   });
+
+  $("headline").textContent = explanation.headline;
+  const list = clear($("explain-list"));
+  explanation.items.forEach((item) => list.append(h("li", { class: `light-${item.light}` },
+    h("strong", {}, `${item.label}: ${item.word}. `), item.text)));
 
   const method = night.stage_method === "ml"
     ? "Sleep stages estimated by the machine-learning model (trained on simulated data)."
@@ -305,11 +317,16 @@ async function loadInsights() {
   if (data.correlations.length === 0) {
     corr.append(h("p", { class: "muted" }, "No personal patterns yet."));
   } else {
+    corr.append(h("ul", { class: "sentences" }, ...data.correlations.map((c) => h("li", {}, c.sentence))));
     const body = h("tbody");
     data.correlations.forEach((c) => body.append(h("tr", {},
       h("td", {}, c.label), h("td", {}, c.r.toFixed(2)), h("td", {}, String(c.n)), h("td", {}, c.p.toFixed(3)),
       h("td", {}, `${c.strength}, ${c.direction}`))));
-    corr.append(h("table", {}, h("thead", {}, h("tr", {}, ...["Factor", "r", "Nights", "p", "Relation to sleep score"].map((t) => h("th", {}, t)))), body));
+    corr.append(h("details", { class: "stats" }, h("summary", {}, "Show the statistics"),
+      h("div", { class: "table-wrap" }, h("table", {},
+        h("thead", {}, h("tr", {}, ...["Factor", "r", "Nights", "p", "Relation to sleep score"].map((t) => h("th", {}, t)))), body)),
+      h("p", { class: "muted small" }, "r runs from -1 to +1: the further from 0, the more closely the two moved together. "
+        + "p is the chance of seeing a link this strong by luck alone; below 0.05 is usually taken as real.")));
   }
   if (data.pattern_notes.length > 0) {
     corr.append(h("ul", { class: "notes" }, ...data.pattern_notes.map((note) => h("li", {}, note))));
@@ -384,6 +401,22 @@ $("model-details").addEventListener("toggle", async (e) => {
   try { $("model-info").textContent = JSON.stringify(await request("/api/model-info"), null, 2); }
   catch (error) { $("model-info").textContent = error.message; }
 });
+
+// ---------- simple / detailed view ------------------------------------------------------
+
+/** "simple" hides the technical blocks (class detail-only). The choice is remembered in this browser. */
+function setMode(mode) {
+  document.body.classList.toggle("simple", mode === "simple");
+  document.querySelectorAll(".segmented button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
+  try { localStorage.setItem("sheepcounter-mode", mode); } catch (_) { /* storage may be blocked (private mode) */ }
+}
+
+function savedMode() {
+  try { return localStorage.getItem("sheepcounter-mode") || "simple"; } catch (_) { return "simple"; }
+}
+
+document.querySelectorAll(".segmented button").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
+setMode(savedMode());
 
 // ---------- navigation: highlight the section on screen ----------------------------
 

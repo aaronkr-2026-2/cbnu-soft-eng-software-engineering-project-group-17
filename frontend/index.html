@@ -45,6 +45,10 @@
     <div class="content">
       <header class="topbar">
         <span class="chip">Prototype &middot; not a medical device</span>
+        <div class="segmented" role="group" aria-label="View">
+          <button type="button" data-mode="simple" aria-pressed="true">Simple view</button>
+          <button type="button" data-mode="detailed" aria-pressed="false">Detailed view</button>
+        </div>
         <div class="toolbar">
           <button id="btn-demo" type="button">Load demo data</button>
           <label class="button secondary" for="file-import">Import CSV</label>
@@ -93,8 +97,27 @@
                 <select id="night-select"></select>
               </label>
             </div>
+            <p id="headline" class="headline"></p>
             <div id="tiles" class="tiles"></div>
+            <h3 class="sub">What this means</h3>
+            <ul id="explain-list" class="explain"></ul>
             <p id="method-note" class="notice"></p>
+            <details class="glossary">
+              <summary>What do these words mean?</summary>
+              <dl>
+                <dt>Sleep score</dt><dd>A summary of the night from 0 to 100, built from six parts: how long you slept, how much of the time in bed you were asleep, deep sleep, REM sleep, how fast you fell asleep and how long you were awake in the night.</dd>
+                <dt>Light sleep</dt><dd>Most of the night. The body relaxes and it is easy to wake up.</dd>
+                <dt>Deep sleep</dt><dd>The most restful stage, when the body recovers. It comes mostly in the first half of the night.</dd>
+                <dt>REM sleep</dt><dd>The dreaming stage: the brain is active while the body stays still. It helps memory and mood and comes mostly towards morning.</dd>
+                <dt>Efficiency</dt><dd>How much of the time in bed you were actually asleep.</dd>
+                <dt>Fell asleep after</dt><dd>Minutes from the start of the recording until you fell asleep.</dd>
+                <dt>Awake during night</dt><dd>Minutes you were awake after first falling asleep. Short awakenings are normal; most people do not remember them.</dd>
+                <dt>Heart-rate variability (HRV)</dt><dd>How much the time between heartbeats changes. Higher usually means the body is more relaxed.</dd>
+                <dt>SpO2</dt><dd>The oxygen level in your blood. For most people at rest it is 95-100%.</dd>
+                <dt>Desaturations per hour</dt><dd>How often the blood oxygen dipped by 3 points or more, per hour of sleep.</dd>
+                <dt>The stair-step chart</dt><dd>Shows which stage you were in each minute. A typical night goes through 4-6 cycles of light, deep and REM sleep, with short moments awake.</dd>
+              </dl>
+            </details>
           </section>
 
           <section class="card">
@@ -102,7 +125,7 @@
             <div class="chart-box"><canvas id="chart-hypno" aria-label="Sleep stages through the night"></canvas></div>
           </section>
 
-          <section class="grid two">
+          <section class="grid two detail-only">
             <article class="card">
               <h2><span class="material-symbols-outlined" aria-hidden="true">favorite</span>Heart rate and blood oxygen</h2>
               <div class="chart-box"><canvas id="chart-vitals" aria-label="Heart rate and SpO2 through the night"></canvas></div>

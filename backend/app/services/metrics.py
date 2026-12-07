@@ -11,7 +11,7 @@ MIN_SLEEP_RUN = 5          # a sleep run shorter than this does not count as fal
 DESAT_DROP = 3.0           # SpO2 this many points below the night's median = desaturation
 ODI_ATTENTION = 5.0        # events per hour above which the app flags the night
 
-# Score components: (weight, trapezoid band). See `_band`.
+# Score components and their weights.
 SCORE_WEIGHTS = {
     "duration": 0.30,
     "efficiency": 0.20,
@@ -19,6 +19,25 @@ SCORE_WEIGHTS = {
     "rem": 0.15,
     "latency": 0.10,
     "waso": 0.10,
+}
+# Which summary value each component scores, and its trapezoid band (zero_low, full_low, full_high, zero_high).
+# Full points inside [full_low, full_high]; see `_band`. The plain-language explanations
+# (services/explain.py) quote the same full-points ranges, so the text and the score agree.
+SCORE_INPUTS = {
+    "duration": "total_sleep_min",
+    "efficiency": "efficiency",
+    "deep": "deep_pct",
+    "rem": "rem_pct",
+    "latency": "sleep_latency_min",
+    "waso": "waso_min",
+}
+SCORE_BANDS = {
+    "duration": (270, 420, 540, 660),     # minutes asleep: 7-9 h full points
+    "efficiency": (0.75, 0.92, 1.01, 1.02),
+    "deep": (4, 13, 23, 35),              # % of sleep
+    "rem": (8, 18, 28, 38),               # % of sleep
+    "latency": (-1, 0, 10, 40),           # minutes to fall asleep
+    "waso": (-1, 0, 10, 50),              # minutes awake after falling asleep
 }
 
 
@@ -50,14 +69,7 @@ def sleep_score(summary: dict) -> tuple[int, dict]:
     if summary["total_sleep_min"] == 0:
         # No sleep detected: latency and wake-time components must not earn points.
         return 0, {name: 0 for name in SCORE_WEIGHTS}
-    parts = {
-        "duration": _band(summary["total_sleep_min"], 270, 420, 540, 660),
-        "efficiency": _band(summary["efficiency"], 0.75, 0.92, 1.01, 1.02),
-        "deep": _band(summary["deep_pct"], 4, 13, 23, 35),
-        "rem": _band(summary["rem_pct"], 8, 18, 28, 38),
-        "latency": _band(summary["sleep_latency_min"], -1, 0, 10, 40),
-        "waso": _band(summary["waso_min"], -1, 0, 10, 50),
-    }
+    parts = {name: _band(summary[SCORE_INPUTS[name]], *SCORE_BANDS[name]) for name in SCORE_WEIGHTS}
     score = sum(SCORE_WEIGHTS[k] * v for k, v in parts.items())
     return int(round(score)), {k: round(v) for k, v in parts.items()}
 

@@ -7,6 +7,7 @@ from .. import config, repository
 from ..db import get_db
 from ..models import AlarmRequest
 from ..services.alarm import simulate_alarm
+from ..services.explain import explain_night
 from ..services.parser import ParseError, parse_csv
 from ..services.pipeline import build_night_document
 
@@ -52,8 +53,14 @@ def list_nights(limit: int = 90, db=Depends(get_db)):
 
 @router.get("/{night_id}")
 def get_night(night_id: str, db=Depends(get_db)):
-    """One full night including per-minute epochs."""
-    return _require_night(db, night_id)
+    """One full night including per-minute epochs and a plain-language explanation.
+
+    The explanation is computed on read, not stored, so older nights get it too and the
+    wording can change without migrating the database.
+    """
+    night = _require_night(db, night_id)
+    night["explanation"] = explain_night(night["summary"])
+    return night
 
 
 @router.delete("/{night_id}", status_code=204)

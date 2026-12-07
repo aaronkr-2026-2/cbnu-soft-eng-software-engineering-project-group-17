@@ -43,6 +43,16 @@ FACTOR_LABELS = {
     "bedtime_hour": "Bedtime (hour of day)",
 }
 
+# How each factor reads in a sentence: "On days with <phrase>, your sleep score was usually lower."
+FACTOR_PHRASES = {
+    "steps": "more steps",
+    "caffeine_cups": "more caffeine after 14:00",
+    "alcohol_units": "more alcohol",
+    "stress": "more stress",
+    "late_workout": "a hard workout late in the evening",
+    "bedtime_hour": "a later bedtime",
+}
+
 DISCLAIMER = (
     "General wellness information, not medical advice. A correlation shows that two things "
     "moved together in your data; it does not prove that one caused the other."
@@ -92,6 +102,8 @@ def correlations(table: pd.DataFrame) -> list[dict]:
             continue
         r, p = pearsonr(pair[factor], pair["score"])
         strength = "strong" if abs(r) >= 0.5 else "moderate" if abs(r) >= 0.3 else "weak"
+        sentence = (f"On days with {FACTOR_PHRASES[factor]}, your sleep score was usually {'higher' if r > 0 else 'lower'} "
+                    f"({len(pair)} nights, {strength} link).")
         results.append(
             {
                 "factor": factor,
@@ -101,6 +113,7 @@ def correlations(table: pd.DataFrame) -> list[dict]:
                 "n": int(len(pair)),
                 "strength": strength,
                 "direction": "higher score" if r > 0 else "lower score",
+                "sentence": sentence,
                 "notable": bool(abs(r) >= PERSONAL_R_THRESHOLD and p < PERSONAL_P_THRESHOLD and len(pair) >= MIN_NIGHTS_FOR_PERSONAL_RULE),
             }
         )
@@ -267,8 +280,7 @@ def recommendations(table: pd.DataFrame, corr: list[dict]) -> list[dict]:
         if c["notable"]:
             out.append(_rec(
                 f"personal-{c['factor']}", "insight", f"Pattern in your data: {c['label']}",
-                f"On days with higher '{c['label']}', your sleep score tends to be {c['direction'].split()[0]}. "
-                "This is a pattern in your own records, not proof of cause.",
+                f"{c['sentence']} This is a pattern in your own records, not proof of cause.",
                 f"Correlation r = {c['r']:+.2f}, p = {c['p']:.3f}, over {c['n']} nights.",
             ))
 

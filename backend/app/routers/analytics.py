@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends
 from .. import repository
 from ..db import get_db
 from ..services import staging
+from ..services.explain import explain_forecast
 from ..services.forecast import energy_forecast
 from ..services.insights import build_insights
 
@@ -19,7 +20,10 @@ def insights(db=Depends(get_db)):
 @router.get("/forecast")
 def forecast(db=Depends(get_db)):
     result = energy_forecast(repository.list_nights(db))
-    return result or {"energy_score": None, "note": "No nights recorded yet."}
+    if result is None:
+        return {"energy_score": None, "note": "No nights recorded yet."}
+    result["summary_text"] = explain_forecast(result)
+    return result
 
 
 @router.get("/model-info")
