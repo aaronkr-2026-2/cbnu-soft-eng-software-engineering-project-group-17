@@ -35,10 +35,16 @@ PRIVATE_MODEL_KEYS = {"sklearn_version"}
 @router.get("/model-info")
 def model_info():
     """Transparency: how the sleep-stage model was trained and how it scored, in words and in numbers."""
-    bundle = staging.get_model_bundle()
+    real, synthetic = staging.get_model_bundle("real"), staging.get_model_bundle("synthetic")
+    bundle = real or synthetic  # the model that stages the user's own files
     if not bundle:
         return {"error": "Model not available; rule-based staging is used.",
                 "summary_text": "Sleep stages are estimated with simple rules based on heart rate and movement."}
     public = {k: v for k, v in bundle["metrics"].items() if k not in PRIVATE_MODEL_KEYS}
-    public["summary_text"] = explain_model(public)
+    text = explain_model(public)
+    if real and synthetic:
+        demo = synthetic["metrics"]
+        public["demo_model"] = {k: demo[k] for k in ("trained_on", "accuracy", "cohen_kappa", "warning") if k in demo}
+        text += " Demo nights are simulated, so they are staged by a second model trained on the simulator."
+    public["summary_text"] = text
     return public

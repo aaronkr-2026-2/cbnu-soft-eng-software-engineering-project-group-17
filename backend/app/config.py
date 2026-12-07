@@ -44,6 +44,11 @@ MAX_EPOCHS = 2000    # about 33 hours; protects against huge files
 # --- Sleep-stage model ----------------------------------------------------
 MODEL_DIR = Path(os.environ.get("MODEL_DIR", Path(__file__).resolve().parent / "model_store"))
 TRAIN_NIGHTS = int(os.environ.get("TRAIN_NIGHTS", "60"))  # synthetic nights used for training
+# The model trained on real recordings (scripts/train_real_model.py), committed to the repository.
+# When the file exists the app uses it; set REAL_MODEL_FILE to an empty value to use the
+# synthetic model instead (the tests do this, so they do not depend on the committed file).
+_REAL_MODEL = os.environ.get("REAL_MODEL_FILE", str(Path(__file__).resolve().parent / "model_files" / "stage_model_real.joblib"))
+REAL_MODEL_PATH = Path(_REAL_MODEL) if _REAL_MODEL else None
 
 # --- Frontend -------------------------------------------------------------
 # The backend serves the static web interface from ../../frontend.

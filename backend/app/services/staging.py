@@ -5,8 +5,13 @@ Stages: wake, light, deep, rem.
 Two methods exist on purpose:
 * `heuristic_stages` - transparent rules; works with only heart rate (and
   movement if available). Used when the file lacks HRV or movement.
-* `ml_stages` - a RandomForest trained on synthetic nights (see training.py).
-  Used when heart rate, HRV and movement are all present.
+* `ml_stages` - a RandomForest. Two trained models exist:
+  - "real" (method "ml-real"): trained on real Apple Watch nights scored in a sleep lab
+    (real_training.py); needs heart rate and movement. Used for the user's own files.
+  - "synthetic" (method "ml"): trained on the project's simulator (training.py); needs heart
+    rate, HRV and movement. Used for demo nights, because the simulator's movement signal does
+    not look like a real watch's and the real model misreads it (docs/data/walch.md), and for
+    imports when the real model file is missing.
 
 NEITHER METHOD IS CLINICALLY VALIDATED. Real sleep staging uses EEG
 (polysomnography); wearable-based staging from heart rate and movement is an
@@ -23,7 +28,7 @@ ACTIVE_MOVEMENT = 15.0   # 5-minute mean movement above this = awake (0-100 scal
 ONSET_MINUTES = 10       # this many quiet minutes in a row = fell asleep
 
 _model_lock = threading.Lock()
-_model_bundle: dict | None = None
+_models: dict[str, dict | None] = {}  # "synthetic" / "real" -> loaded bundle (None = not available)
 
 
 # --- helpers ------------------------------------------------------------------
@@ -96,35 +101,41 @@ def heuristic_stages(df: pd.DataFrame) -> np.ndarray:
 
 # --- method 2: machine learning ----------------------------------------------------
 
-def get_model_bundle() -> dict | None:
-    """Load the trained model, training it first if it does not exist yet."""
-    global _model_bundle
+def get_model_bundle(kind: str = "synthetic") -> dict | None:
+    """The "synthetic" model (trained on first use if needed) or the committed "real" one (None if missing)."""
     with _model_lock:
-        if _model_bundle is None:
+        if kind not in _models:
             from . import training  # imported here to avoid a circular import
 
-            _model_bundle = training.load_or_train()
-        return _model_bundle
+            _models[kind] = training.load_or_train() if kind == "synthetic" else training.load_real_model()
+        return _models[kind]
 
 
 def reset_model_cache() -> None:
-    """Forget the in-memory model (used by tests)."""
-    global _model_bundle
+    """Forget the in-memory models (used by tests)."""
     with _model_lock:
-        _model_bundle = None
+        _models.clear()
+
+
+def _required(bundle: dict) -> list[str]:
+    return bundle["metrics"].get("required_columns", ML_REQUIRED_COLUMNS)
 
 
 def ml_stages(df: pd.DataFrame, bundle: dict) -> np.ndarray:
-    feats = build_features(df)[FEATURE_COLUMNS]
+    feats = build_features(df)[bundle["metrics"].get("features", FEATURE_COLUMNS)]
     predicted = bundle["model"].predict(feats)
     return smooth(np.array(predicted, dtype=object))
 
 
-def stage_night(df: pd.DataFrame, use_model: bool = True) -> tuple[list[str], str]:
-    """Return (list of stage labels, method name: 'ml' or 'heuristic')."""
-    has_signals = all(col in df for col in ML_REQUIRED_COLUMNS)
-    if use_model and has_signals:
-        bundle = get_model_bundle()
-        if bundle is not None:
-            return list(ml_stages(df, bundle)), "ml"
+def stage_night(df: pd.DataFrame, use_model: bool = True, simulated: bool = False) -> tuple[list[str], str]:
+    """Return (stage labels, method: 'ml-real', 'ml' or 'heuristic').
+
+    `simulated` is True for demo nights: they go to the model trained on the simulator.
+    """
+    if use_model:
+        candidates = [("ml", "synthetic")] if simulated else [("ml-real", "real"), ("ml", "synthetic")]
+        for method, kind in candidates:
+            bundle = get_model_bundle(kind)
+            if bundle is not None and all(col in df for col in _required(bundle)):
+                return list(ml_stages(df, bundle)), method
     return list(heuristic_stages(df)), "heuristic"

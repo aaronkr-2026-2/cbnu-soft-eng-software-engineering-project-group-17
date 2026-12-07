@@ -211,9 +211,11 @@ function renderSummary(night) {
   explanation.items.forEach((item) => list.append(h("li", { class: `light-${item.light}` },
     h("strong", {}, `${item.label}: ${item.word}. `), item.text)));
 
-  const method = night.stage_method === "ml"
-    ? "Sleep stages estimated by the machine-learning model (trained on simulated data)."
-    : "Sleep stages estimated by simple rules (the file lacks HRV or movement data).";
+  const method = {
+    "ml-real": "Sleep stages estimated by the model trained on real Apple Watch nights scored in a sleep lab.",
+    ml: "Sleep stages estimated by the machine-learning model trained on simulated data.",
+    heuristic: "Sleep stages estimated by simple rules (the file has too few signals for a model).",
+  }[night.stage_method] || "";
   const source = night.source === "synthetic" ? " This night is synthetic demo data." : "";
   const warning = s.spo2_attention ? " Repeated oxygen dips were detected; this is not a diagnosis (see Recommendations)." : "";
   $("method-note").textContent = method + source + warning;
@@ -430,6 +432,9 @@ function modelRows(info) {
     ...Object.entries(info.recall_by_stage || {}).map(([stage, recall]) => [`Recall: ${stage}`, pct(recall)]),
     ["Features", (info.features || []).join(", ")],
   ];
+  Object.entries(info.baselines || {}).forEach(([name, b]) => rows.push([`Baseline: ${name.replaceAll("_", " ")}`,
+    `accuracy ${pct(b.accuracy)}, kappa ${b.cohen_kappa}`]));
+  if (info.demo_model) rows.push(["Demo nights", `model trained on ${info.demo_model.trained_on} data (accuracy ${pct(info.demo_model.accuracy)} on simulated nights)`]);
   if (info.warning) rows.push(["Note", info.warning]);
   return rows;
 }

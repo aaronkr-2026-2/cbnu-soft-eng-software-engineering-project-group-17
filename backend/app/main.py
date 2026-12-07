@@ -29,7 +29,8 @@ async def lifespan(app: FastAPI):
             log.info("Removed %d documents from before the visitor sandbox.", removed)
     except ConnectionFailure:
         log.warning("MongoDB is not reachable at startup; API calls will return 503 until it is.")
-    staging.get_model_bundle()  # trains once (a few seconds) if no saved model is found
+    staging.get_model_bundle("real")       # the committed model trained on real recordings, if present
+    staging.get_model_bundle("synthetic")  # trains once (a few seconds) if no saved model is found
     yield
 
 

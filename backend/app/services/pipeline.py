@@ -44,7 +44,7 @@ def _to_epochs(df: pd.DataFrame, stages: list[str]) -> list[dict]:
 def build_night_document(df: pd.DataFrame, source: str) -> dict:
     """`source` is 'import' (user file) or 'synthetic' (generated demo data)."""
     signals = df.drop(columns=["stage_true"], errors="ignore")  # never let truth labels leak in
-    stages, method = stage_night(signals)
+    stages, method = stage_night(signals, simulated=(source == "synthetic"))
     start = pd.Timestamp(signals["timestamp"].iloc[0]).to_pydatetime()
     end = pd.Timestamp(signals["timestamp"].iloc[-1]).to_pydatetime()
     return {

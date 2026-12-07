@@ -16,3 +16,6 @@ backend/app/model_store/
 .idea/
 .vscode/
 .DS_Store
+
+# Downloaded datasets (see docs/data/walch.md) - never committed
+data/

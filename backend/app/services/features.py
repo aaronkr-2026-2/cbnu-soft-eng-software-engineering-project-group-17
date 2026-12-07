@@ -17,7 +17,12 @@ FEATURE_COLUMNS = [
     "night_frac",  # position in the night, 0..1 (deep sleep early, REM late)
 ]
 
-# The ML model needs all three signals; otherwise the app falls back to rules.
+# The model trained on real recordings (real_training.py) uses heart rate and movement only,
+# because the watch in that dataset did not record HRV.
+FEATURE_COLUMNS_HR_MOV = [c for c in FEATURE_COLUMNS if c != "hrv_rel"]
+
+# Signals the synthetic model needs; otherwise the app falls back to rules. A saved model can
+# name its own requirements in metrics["required_columns"] (see staging.stage_night).
 ML_REQUIRED_COLUMNS = ["heart_rate", "hrv_rmssd", "movement"]
 
 

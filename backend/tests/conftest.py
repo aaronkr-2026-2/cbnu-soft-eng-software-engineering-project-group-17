@@ -13,6 +13,7 @@ from pathlib import Path
 os.environ["USE_MOCK_DB"] = "1"
 os.environ["MODEL_DIR"] = tempfile.mkdtemp(prefix="sheepcounter_model_")
 os.environ["TRAIN_NIGHTS"] = "25"
+os.environ["REAL_MODEL_FILE"] = ""  # tests use the synthetic model; test_real_model.py loads the committed one itself
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import mongomock  # noqa: E402
