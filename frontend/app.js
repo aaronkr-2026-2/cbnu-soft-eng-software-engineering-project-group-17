@@ -396,10 +396,29 @@ $("context-form").addEventListener("submit", (e) => {
   }, "context-error");
 });
 
+/** Rows of the "Technical details" table: [label, value] from /api/model-info. */
+function modelRows(info) {
+  const pct = (x) => `${Math.round(x * 100)}%`;
+  const rows = [
+    ["Trained on", info.trained_on],
+    ["Training / test", info.subjects ? `${info.subjects} people, tested per person` : `${info.train_nights} / ${info.test_nights} nights`],
+    ["Accuracy", info.accuracy !== undefined ? pct(info.accuracy) : "n/a"],
+    ["Cohen's kappa", info.cohen_kappa ?? "n/a"],
+    ...Object.entries(info.recall_by_stage || {}).map(([stage, recall]) => [`Recall: ${stage}`, pct(recall)]),
+    ["Features", (info.features || []).join(", ")],
+  ];
+  if (info.warning) rows.push(["Note", info.warning]);
+  return rows;
+}
+
 $("model-details").addEventListener("toggle", async (e) => {
   if (!e.target.open || $("model-info").textContent) return;
-  try { $("model-info").textContent = JSON.stringify(await request("/api/model-info"), null, 2); }
-  catch (error) { $("model-info").textContent = error.message; }
+  try {
+    const info = await request("/api/model-info");
+    $("model-info").textContent = info.summary_text;
+    const body = h("tbody", {}, ...modelRows(info).map(([k, v]) => h("tr", {}, h("th", {}, k), h("td", {}, String(v)))));
+    clear($("model-numbers")).append(h("table", {}, body));
+  } catch (error) { $("model-info").textContent = error.message; }
 });
 
 // ---------- simple / detailed view ------------------------------------------------------

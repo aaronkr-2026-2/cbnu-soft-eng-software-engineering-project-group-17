@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from .. import repository
 from ..db import get_db
 from ..services import staging
-from ..services.explain import explain_forecast
+from ..services.explain import explain_forecast, explain_model
 from ..services.forecast import energy_forecast
 from ..services.insights import build_insights
 
@@ -26,8 +26,18 @@ def forecast(db=Depends(get_db)):
     return result
 
 
+# Kept in the saved model (training.py checks it when loading) but not published: the exact library
+# version only helps someone look up known vulnerabilities, and tells a visitor nothing.
+PRIVATE_MODEL_KEYS = {"sklearn_version"}
+
+
 @router.get("/model-info")
 def model_info():
-    """Transparency: how the sleep-stage model was trained and how it scored."""
+    """Transparency: how the sleep-stage model was trained and how it scored, in words and in numbers."""
     bundle = staging.get_model_bundle()
-    return bundle["metrics"] if bundle else {"error": "Model not available; rule-based staging is used."}
+    if not bundle:
+        return {"error": "Model not available; rule-based staging is used.",
+                "summary_text": "Sleep stages are estimated with simple rules based on heart rate and movement."}
+    public = {k: v for k, v in bundle["metrics"].items() if k not in PRIVATE_MODEL_KEYS}
+    public["summary_text"] = explain_model(public)
+    return public

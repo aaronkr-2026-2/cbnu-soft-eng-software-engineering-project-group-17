@@ -211,3 +211,9 @@ def test_model_info_reports_how_the_model_was_trained(client):
     assert body["trained_on"] == "synthetic"
     assert 0 < body["accuracy"] <= 1
     assert body["features"]
+
+
+def test_model_info_is_plain_text_and_hides_the_library_version(client):
+    body = client.get("/api/model-info").json()
+    assert "sklearn_version" not in body
+    assert "simulated" in body["summary_text"]

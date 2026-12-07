@@ -386,6 +386,9 @@ section[id] { scroll-margin-top: 24px; }
 
 footer {margin-top: 32px; color: var(--muted); font-size: 13px; }
 footer summary {cursor: pointer; }
+footer #model-info { max-width: 72ch; color: var(--text); }
+.model-tech { margin-top: 8px; }
+.model-tech th { width: 160px; }
 
 /* ======== 5. Night detail ======== */
 .panel-head {
