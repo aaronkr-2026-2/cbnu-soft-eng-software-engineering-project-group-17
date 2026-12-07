@@ -20,4 +20,6 @@ WORKDIR /app/backend
 RUN python -m app.services.training
 
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# --proxy-headers: behind Render's proxy, take the visitor's address from X-Forwarded-For so the
+# rate limits count per visitor instead of per proxy (see ADR 004 for why this address can be faked).
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips=*"]

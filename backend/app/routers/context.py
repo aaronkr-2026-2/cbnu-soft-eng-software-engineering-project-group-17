@@ -6,20 +6,22 @@ from fastapi import APIRouter, Depends, HTTPException
 from .. import repository
 from ..db import get_db
 from ..models import DailyContext
+from ..owner import get_owner
+from ..ratelimit import limit
 
 router = APIRouter(prefix="/api/context", tags=["context"])
 
 
 @router.get("")
-def list_context(db=Depends(get_db)):
-    return list(repository.context_by_date(db).values())
+def list_context(db=Depends(get_db), owner: str = Depends(get_owner)):
+    return list(repository.context_by_date(db, owner).values())
 
 
-@router.put("/{day}")
-def save_context(day: str, body: DailyContext, db=Depends(get_db)):
+@router.put("/{day}", dependencies=[Depends(limit("write"))])
+def save_context(day: str, body: DailyContext, db=Depends(get_db), owner: str = Depends(get_owner)):
     """Create or replace the context for `day` (YYYY-MM-DD) - the day BEFORE the night."""
     try:
         date.fromisoformat(day)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail="Date must look like 2026-10-14.") from exc
-    return repository.upsert_context(db, day, body.model_dump(exclude_none=True))
+    return repository.upsert_context(db, owner, day, body.model_dump(exclude_none=True))

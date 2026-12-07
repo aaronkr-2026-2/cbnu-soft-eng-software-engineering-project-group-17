@@ -19,6 +19,7 @@ import mongomock  # noqa: E402
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
+from app import ratelimit  # noqa: E402
 from app.db import ensure_indexes, get_db  # noqa: E402
 from app.main import app  # noqa: E402
 from app.services.synthetic import generate_nights  # noqa: E402
@@ -34,10 +35,19 @@ def db():
 
 @pytest.fixture
 def client(db):
+    """One visitor: the client keeps the sandbox cookie between its requests, like a browser."""
     app.dependency_overrides[get_db] = lambda: db
+    ratelimit.reset()  # every test starts with fresh per-minute counts
     with TestClient(app) as test_client:  # `with` runs the startup code (model training)
         yield test_client
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def other_client(client):
+    """A second visitor on the same database (no cookie shared with `client`)."""
+    with TestClient(app) as test_client:
+        yield test_client
 
 
 @pytest.fixture(scope="session")
