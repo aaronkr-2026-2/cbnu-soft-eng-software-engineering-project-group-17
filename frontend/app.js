@@ -12,6 +12,7 @@ const STAGE_LABEL = ["Deep", "Light", "REM", "Awake"];
 
 let nights = [];      // night summaries, oldest first
 let current = null;   // the full night being shown
+let contextByDate = {};  // diary entries by date (YYYY-MM-DD)
 const charts = {};    // Chart.js instances by canvas id
 
 const $ = (id) => document.getElementById(id);
@@ -96,7 +97,7 @@ function drawChart(id, config) {
 // ---------- loading ----------------------------------------------------------------
 
 async function loadAll(selectId = null) {
-  nights = await request("/api/nights");
+  [nights, contextByDate] = await Promise.all([request("/api/nights"), loadContext()]);
   const hasData = nights.length > 0;
   $("empty").hidden = hasData;
   $("dashboard").hidden = !hasData;
@@ -112,7 +113,7 @@ async function loadAll(selectId = null) {
   [...nights].reverse().forEach((n) => select.append(h("option", { value: n.id }, `${n.night_date}  -  score ${n.summary.score}`)));
   const id = selectId || nights[nights.length - 1].id;
   select.value = id;
-  await Promise.all([showNight(id), loadForecast(), loadInsights()]);
+  await Promise.all([showNight(id), loadForecast(), loadInsights(), loadReport()]);
   setStatus(`${nights.length} night${nights.length === 1 ? "" : "s"} loaded.`);
 }
 
@@ -129,6 +130,8 @@ async function showNight(id) {
   $("alarm-error").hidden = true;
   clear($("alarm-result"));
   $("ctx-date").value = current.night_date;
+  showRating(current.rested);
+  showDiary();
 }
 
 // ---------- rendering: overview ------------------------------------------------------
@@ -315,6 +318,7 @@ async function simulateAlarm(event) {
 
 async function loadInsights() {
   const data = await request("/api/insights");
+  $("rating-check").textContent = data.rating_check ? data.rating_check.text : "";
   const corr = clear($("correlations"));
   if (data.correlations.length === 0) {
     corr.append(h("p", { class: "muted" }, "No personal patterns yet."));
@@ -352,6 +356,106 @@ const REC_GROUPS = [
   ["habits", "From general guidelines"],
   ["patterns", "Patterns in your own data"],
 ];
+
+// ---------- morning rating (F11) ----------------------------------------------------------
+
+function showRating(rested) {
+  document.querySelectorAll("#rating-buttons button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.rested) === rested)));
+}
+
+document.querySelectorAll("#rating-buttons button").forEach((b) => b.addEventListener("click", () => run(null, "Saving rating...", async () => {
+  const rested = Number(b.dataset.rested);
+  await request(`/api/nights/${current.id}/rating`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rested }) });
+  current.rested = rested;
+  showRating(rested);
+  await loadInsights();
+  setStatus(`Saved: ${b.textContent.trim()} for the night of ${current.night_date}.`);
+})));
+
+// ---------- diary helpers (F12) ----------------------------------------------------------
+
+const DIARY_FIELDS = [["ctx-steps", "steps"], ["ctx-caffeine", "caffeine_cups"], ["ctx-alcohol", "alcohol_units"], ["ctx-stress", "stress"]];
+const STRIP_DAYS = 14;
+
+async function loadContext() {
+  const entries = await request("/api/context");
+  return Object.fromEntries(entries.map((c) => [c.date, c]));
+}
+
+/** "2026-12-07" plus `days` (may be negative), in UTC so no time zone can shift the date. */
+function addDays(day, days) {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function fillDiaryForm(entry) {
+  DIARY_FIELDS.forEach(([id, key]) => { $(id).value = entry && entry[key] !== undefined && entry[key] !== null ? entry[key] : ""; });
+  $("ctx-workout").checked = Boolean(entry && entry.late_workout);
+}
+
+/** Fill the form with the saved entry for the chosen day, and draw the 14-day strip ending on that day. */
+function showDiary() {
+  const day = $("ctx-date").value;
+  if (!day) return;
+  fillDiaryForm(contextByDate[day]);
+  $("context-hint").hidden = true;
+  const nightDates = new Set(nights.map((n) => n.night_date));
+  const strip = clear($("diary-strip"));
+  let count = 0;
+  for (let i = STRIP_DAYS - 1; i >= 0; i -= 1) {
+    const d = addDays(day, -i);
+    const hasEntry = Boolean(contextByDate[d]);
+    if (hasEntry) count += 1;
+    const cell = h("button", {
+      type: "button",
+      class: `day ${hasEntry ? "entry" : ""} ${nightDates.has(d) ? "night" : ""} ${d === day ? "current" : ""}`,
+      title: `${d}${hasEntry ? ": diary entry" : ""}${nightDates.has(d) ? ", recorded night" : ""}`,
+      "aria-label": d,
+    }, d.slice(8));
+    cell.addEventListener("click", () => { $("ctx-date").value = d; showDiary(); });
+    strip.append(cell);
+  }
+  $("diary-count").textContent = `${count} of the last ${STRIP_DAYS} days have a diary entry. Personal patterns need 14 nights with entries.`;
+}
+
+$("ctx-date").addEventListener("change", showDiary);
+
+$("btn-same").addEventListener("click", () => run(null, "", async () => {
+  const before = addDays($("ctx-date").value, -1);
+  if (!contextByDate[before]) throw new Error(`There is no diary entry for ${before} to copy.`);
+  fillDiaryForm(contextByDate[before]);
+  setStatus(`Copied the entry of ${before}. Check it and press Save.`);
+}, "context-error"));
+
+// ---------- weekly report (F13) ----------------------------------------------------------
+
+async function loadReport() {
+  const data = await request("/api/report/weekly");
+  $("report-summary").textContent = data.summary;
+  const table = clear($("report-table"));
+  const extra = clear($("report-extra"));
+  if (!data.items) return;
+  $("report-title").textContent = `${data.from} to ${data.to}`;
+  const compare = data.items[0].change !== undefined;
+  const head = ["", "This week", ...(compare ? ["Week before", "Change since then"] : [])];
+  const rows = data.items.map((i) => h("tr", {}, h("th", {}, i.label), h("td", {}, i.value),
+    ...(compare ? [h("td", {}, i.previous), h("td", {}, i.change)] : [])));
+  table.append(h("table", { class: "report" }, h("thead", {}, h("tr", {}, ...head.map((t) => h("th", {}, t)))), h("tbody", {}, ...rows)));
+  const lines = [
+    `Best night: ${data.best_night.date} (score ${data.best_night.score}). Hardest night: ${data.worst_night.date} (score ${data.worst_night.score}).`,
+  ];
+  if (data.bedtime_variation_min !== null) lines.push(`Bedtime varied by about ${data.bedtime_variation_min} minutes from night to night.`);
+  if (data.diary.length) lines.push(`Diary averages: ${data.diary.map((d) => `${d.label} ${d.value} (${d.days} days)`).join("; ")}.`);
+  lines.push(data.note);
+  lines.forEach((line) => extra.append(h("p", { class: "muted small" }, line)));
+}
+
+$("btn-print").addEventListener("click", () => {
+  document.body.classList.add("print-report");
+  window.print();
+});
+window.addEventListener("afterprint", () => document.body.classList.remove("print-report"));
 
 // ---------- user actions --------------------------------------------------------------------
 
@@ -415,9 +519,17 @@ $("context-form").addEventListener("submit", (e) => {
     const number = (id, key) => { const v = $(id).value; if (v !== "") body[key] = Number(v); };
     number("ctx-steps", "steps"); number("ctx-caffeine", "caffeine_cups"); number("ctx-alcohol", "alcohol_units"); number("ctx-stress", "stress");
     body.late_workout = $("ctx-workout").checked;
-    await request(`/api/context/${$("ctx-date").value}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    await loadInsights();
-    setStatus(`Saved context for ${$("ctx-date").value}.`);
+    const day = $("ctx-date").value;
+    const saved = await request(`/api/context/${day}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    contextByDate[day] = saved;
+    showDiary();
+    if (!saved.has_night) {
+      $("context-hint").textContent = `Saved. There is no recorded night for ${day} yet, so this entry is not used in the insights `
+        + "until you import that night (the diary belongs to the day before a night).";
+      $("context-hint").hidden = false;
+    }
+    await Promise.all([loadInsights(), loadReport()]);
+    setStatus(`Saved context for ${day}.`);
   }, "context-error");
 });
 

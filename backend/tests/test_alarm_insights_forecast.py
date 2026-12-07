@@ -76,11 +76,12 @@ def test_alarm_ignores_timezone_info():
 
 # ----- insights ---------------------------------------------------------------------
 
-def fake_night(day: int, score=80, tst=450, start=None, odi=0.0, deep=15.0, latency=10, eff=0.92) -> dict:
+def fake_night(day: int, score=80, tst=450, start=None, odi=0.0, deep=15.0, latency=10, eff=0.92, waso=10) -> dict:
     return {
         "night_date": f"2026-03-{day:02d}",
         "start": start or f"2026-03-{day:02d}T23:00",
-        "summary": {"score": score, "total_sleep_min": tst, "deep_pct": deep, "sleep_latency_min": latency, "efficiency": eff, "odi": odi},
+        "summary": {"score": score, "total_sleep_min": tst, "deep_pct": deep, "sleep_latency_min": latency, "efficiency": eff,
+                    "odi": odi, "waso_min": waso},
     }
 
 

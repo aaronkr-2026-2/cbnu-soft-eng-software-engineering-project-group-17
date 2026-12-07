@@ -93,6 +93,11 @@ def delete_night(db, owner: str, night_id: str) -> bool:
     return bool(oid) and db.nights.delete_one({"_id": oid, "owner_id": owner}).deleted_count == 1
 
 
+def set_rating(db, owner: str, night_id: str, rested: int) -> bool:
+    oid = _oid(night_id)
+    return bool(oid) and db.nights.update_one({"_id": oid, "owner_id": owner}, {"$set": {"rested": rested}}).matched_count == 1
+
+
 def delete_synthetic(db, owner: str) -> dict:
     nights = db.nights.delete_many({"owner_id": owner, "source": "synthetic"}).deleted_count
     contexts = db.daily_context.delete_many({"owner_id": owner, "source": "synthetic"}).deleted_count

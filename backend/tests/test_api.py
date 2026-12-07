@@ -185,7 +185,8 @@ def test_clearing_demo_data_keeps_imported_nights_and_user_context(client, sampl
 
 def test_insights_on_an_empty_database(client):
     body = client.get("/api/insights").json()
-    assert body == {"nights_analyzed": 0, "correlations": [], "recommendations": [], "pattern_notes": [], "disclaimer": body["disclaimer"]}
+    assert body == {"nights_analyzed": 0, "correlations": [], "recommendations": [], "pattern_notes": [], "rating_check": None,
+                    "disclaimer": body["disclaimer"]}
 
 
 def test_insights_after_seeding_has_correlations_and_recommendations(client):

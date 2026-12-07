@@ -8,7 +8,7 @@ from ..capacity import ensure_room
 from ..db import get_db
 from ..owner import get_owner
 from ..ratelimit import limit
-from ..models import AlarmRequest
+from ..models import AlarmRequest, Rating
 from ..services.alarm import simulate_alarm
 from ..services.explain import explain_night
 from ..services.parser import ParseError, parse_csv
@@ -72,6 +72,14 @@ def get_night(night_id: str, db=Depends(get_db), owner: str = Depends(get_owner)
 def delete_night(night_id: str, db=Depends(get_db), owner: str = Depends(get_owner)):
     if not repository.delete_night(db, owner, night_id):
         raise HTTPException(status_code=404, detail="Night not found.")
+
+
+@router.put("/{night_id}/rating", dependencies=[Depends(limit("write"))])
+def rate_night(night_id: str, body: Rating, db=Depends(get_db), owner: str = Depends(get_owner)):
+    """Store how rested the user felt the next morning (1-5)."""
+    if not repository.set_rating(db, owner, night_id, body.rested):
+        raise HTTPException(status_code=404, detail="Night not found.")
+    return {"id": night_id, "rested": body.rested}
 
 
 @router.post("/{night_id}/smart-alarm")

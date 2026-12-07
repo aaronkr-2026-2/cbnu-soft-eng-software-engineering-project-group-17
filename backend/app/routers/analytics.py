@@ -8,6 +8,7 @@ from ..services import staging
 from ..services.explain import explain_forecast, explain_model
 from ..services.forecast import energy_forecast
 from ..services.insights import build_insights
+from ..services.report import weekly_report
 
 router = APIRouter(prefix="/api", tags=["analytics"])
 
@@ -25,6 +26,13 @@ def forecast(db=Depends(get_db), owner: str = Depends(get_owner)):
         return {"energy_score": None, "note": "No nights recorded yet."}
     result["summary_text"] = explain_forecast(result)
     return result
+
+
+@router.get("/report/weekly")
+def report(db=Depends(get_db), owner: str = Depends(get_owner)):
+    """This week compared with the week before, in plain words."""
+    result = weekly_report(repository.list_nights(db, owner), repository.context_by_date(db, owner))
+    return result or {"nights": 0, "summary": "No nights recorded yet."}
 
 
 # Kept in the saved model (training.py checks it when loading) but not published: the exact library

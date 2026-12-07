@@ -24,4 +24,7 @@ def save_context(day: str, body: DailyContext, db=Depends(get_db), owner: str = 
         date.fromisoformat(day)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail="Date must look like 2026-10-14.") from exc
-    return repository.upsert_context(db, owner, day, body.model_dump(exclude_none=True))
+    saved = repository.upsert_context(db, owner, day, body.model_dump(exclude_none=True))
+    # Insights join the diary to nights by date, so an entry for a day without a night is not used (yet).
+    saved["has_night"] = repository.get_night_by_date(db, owner, day) is not None
+    return saved

@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sheepcounter</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@500;600&display=swap">
@@ -33,6 +34,9 @@
         </a>
         <a href="#insights">
           <span class="material-symbols-outlined" aria-hidden="true">insights</span><span>Insights</span>
+        </a>
+        <a href="#report">
+          <span class="material-symbols-outlined" aria-hidden="true">summarize</span><span>Report</span>
         </a>
         <a href="#diary">
           <span class="material-symbols-outlined" aria-hidden="true">edit_note</span><span>Diary</span>
@@ -102,6 +106,17 @@
             <div id="tiles" class="tiles"></div>
             <h3 class="sub">What this means</h3>
             <ul id="explain-list" class="explain"></ul>
+            <div class="rating">
+              <h3 class="sub">How rested did you feel the next morning?</h3>
+              <div id="rating-buttons" class="rating-buttons" role="group" aria-label="How rested did you feel">
+                <button type="button" data-rested="1" aria-pressed="false">1 · Exhausted</button>
+                <button type="button" data-rested="2" aria-pressed="false">2 · Tired</button>
+                <button type="button" data-rested="3" aria-pressed="false">3 · OK</button>
+                <button type="button" data-rested="4" aria-pressed="false">4 · Rested</button>
+                <button type="button" data-rested="5" aria-pressed="false">5 · Very rested</button>
+              </div>
+              <p class="muted small">Your ratings show whether the sleep score matches how you actually feel (see Insights).</p>
+            </div>
             <p id="method-note" class="notice"></p>
             <details class="glossary">
               <summary>What do these words mean?</summary>
@@ -164,6 +179,7 @@
           <section id="insights" class="grid two">
             <article class="card">
               <h2><span class="material-symbols-outlined" aria-hidden="true">insights</span>Insights</h2>
+              <p id="rating-check" class="lead"></p>
               <div id="correlations" class="table-wrap"></div>
               <p id="disclaimer" class="muted small"></p>
             </article>
@@ -173,9 +189,27 @@
             </article>
           </section>
 
+          <section id="report" class="card">
+            <div class="panel-head">
+              <div>
+                <div class="label-mono">Weekly report</div>
+                <h2 id="report-title">This week</h2>
+              </div>
+              <button id="btn-print" type="button" class="secondary">Print or save as PDF</button>
+            </div>
+            <p id="report-summary" class="lead"></p>
+            <div id="report-table" class="table-wrap"></div>
+            <div id="report-extra"></div>
+          </section>
+
           <section id="diary" class="card">
             <h2><span class="material-symbols-outlined" aria-hidden="true">edit_note</span>Daily context</h2>
             <p class="muted">What happened during the day before the night. The more days you add, the more patterns the insights can find.</p>
+            <div class="strip-head">
+              <span id="diary-count" class="muted small"></span>
+              <span class="legend small"><i class="dot entry"></i> diary entry <i class="dot night"></i> recorded night</span>
+            </div>
+            <div id="diary-strip" class="strip" aria-label="Diary entries in the last 14 days"></div>
             <form id="context-form" class="row wrap">
               <label>Day <input id="ctx-date" type="date" required></label>
               <label>Steps <input id="ctx-steps" type="number" min="0" max="100000" step="1" inputmode="numeric" placeholder="e.g. 6500"></label>
@@ -188,9 +222,11 @@
                 </select>
               </label>
               <label class="check"><input id="ctx-workout" type="checkbox"> Hard workout within 3 h of bed</label>
+              <button type="button" id="btn-same" class="secondary">Same as the day before</button>
               <button type="submit">Save</button>
             </form>
             <p id="context-error" class="form-error" role="alert" hidden></p>
+            <p id="context-hint" class="notice" hidden></p>
           </section>
         </div>
       </main>

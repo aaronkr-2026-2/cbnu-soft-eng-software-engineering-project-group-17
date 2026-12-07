@@ -34,6 +34,10 @@ HIGH_STRESS_SHARE = 0.5          # ... on at least half of the logged days
 LOW_STEPS = 5000                 # common cut-off for a "sedentary" day (Tudor-Locke et al.)
 SEVERAL_HABITS = 3               # this many guideline rules at once -> one extra summary note
 
+# --- morning rating vs sleep score (issue F11) ----------------------------------------
+MIN_RATINGS = 7                  # same minimum as the correlations
+RATING_AGREES_R = 0.3            # |r| from which the score and the rating "move together"
+
 FACTOR_LABELS = {
     "steps": "Steps during the day",
     "caffeine_cups": "Caffeinated drinks after 14:00",
@@ -80,6 +84,7 @@ def build_table(nights: list[dict], context: dict[str, dict]) -> pd.DataFrame:
             "efficiency": s["efficiency"],
             "odi": s.get("odi"),
             "bedtime_hour": bedtime_hour(night["start"]),
+            "rested": night.get("rested", np.nan),
         }
         ctx = context.get(night["night_date"], {})
         for key in ("steps", "caffeine_cups", "alcohol_units", "stress", "late_workout"):
@@ -293,6 +298,30 @@ def recommendations(table: pd.DataFrame, corr: list[dict]) -> list[dict]:
     return out
 
 
+def rating_check(table: pd.DataFrame) -> dict | None:
+    """Does the sleep score agree with how rested the user felt? The only check of the score against a person."""
+    if table.empty:
+        return None
+    pair = table[["score", "rested"]].dropna()
+    n = len(pair)
+    if n < MIN_RATINGS:
+        return {"n": n, "r": None, "text": f"Rate at least {MIN_RATINGS} mornings to see whether the sleep score matches "
+                                          f"how rested you feel ({n} so far)."}
+    if pair["rested"].nunique() < 2 or pair["score"].nunique() < 2:
+        return {"n": n, "r": None, "text": "All your ratings are the same, so they cannot be compared with the score yet."}
+    r, _ = pearsonr(pair["rested"], pair["score"])
+    r = round(float(r), 2)
+    if r >= RATING_AGREES_R:
+        text = f"The sleep score matches how you feel: after nights with a higher score you usually felt more rested (r = {r:+.2f}, {n} nights)."
+    elif r <= -RATING_AGREES_R:
+        text = (f"Unusual: after nights with a higher score you felt less rested (r = {r:+.2f}, {n} nights). "
+                "The score may be measuring something that does not matter to you.")
+    else:
+        text = (f"So far the sleep score and how rested you feel do not move together much (r = {r:+.2f}, {n} nights). "
+                "The score may miss something that matters to you.")
+    return {"n": n, "r": r, "text": text}
+
+
 def build_insights(nights: list[dict], context: dict[str, dict]) -> dict:
     table = build_table(nights, context)
     corr = correlations(table)
@@ -301,5 +330,6 @@ def build_insights(nights: list[dict], context: dict[str, dict]) -> dict:
         "correlations": corr,
         "recommendations": recommendations(table, corr),
         "pattern_notes": pattern_notes(table, corr),
+        "rating_check": rating_check(table),
         "disclaimer": DISCLAIMER,
     }
