@@ -130,9 +130,8 @@ asked it to ask me when something was unclear; it asked which dataset route, how
 the result and which optional features, and I switched the import format from Apple Health
 to Samsung Health.
 
-**What I kept as-is:** TODO(Charlie) — after reviewing the commits.
+**What I kept as-is:** After the reviewer's check, a bug was found with entering and saving the number of steps. The checks showed that the backend was fine: the message came from the browser itself, because of step="100" in the HTML. The browser only accepted 0, 100, 200, 300 and so on as valid values. The AI changed step to 1, so any whole number is now accepted, which matches what the backend allows (0 to 100,000). I checked this change in frontend/index.html and kept it as-is.
 
-**What I changed or rejected, and why:** TODO(Charlie) — after reviewing the commits.
+**What I changed or rejected, and why:** I decided to push to GitHub myself, because I wanted to check what the AI had done first. I also chose Samsung Health instead of Apple Health, because I think more people in South Korea use Samsung phones, including me, and I already knew the app.
 
-**Something the AI got wrong that I had to catch:** TODO(Charlie). Claude's own list of the
-mistakes it found and fixed during the session is in `docs/feedback/round-1-changes.md`.
+**Something the AI got wrong that I had to catch:** When I asked the AI for step-by-step instructions to push the changes, the instructions assumed the bundle file was in a specific folder (Downloads). When I ran the command, git could not find the file there.
