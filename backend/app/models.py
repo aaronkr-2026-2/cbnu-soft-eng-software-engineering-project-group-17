@@ -24,3 +24,9 @@ class AlarmRequest(BaseModel):
 class DemoRequest(BaseModel):
     nights: int = Field(28, ge=3, le=60)
     seed: int = 42
+
+
+class Rating(BaseModel):
+    """How rested the user felt the morning after a night (feedback round 1, issue F11)."""
+
+    rested: int = Field(..., ge=1, le=5, description="1 = exhausted, 5 = very rested")

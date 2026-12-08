@@ -113,3 +113,25 @@ I made and can explain.
 Claude checked `git log` and found no commit that fixed the deploy (the deploy files were last
 changed on 2026-10-15, before the deploy), so it stopped and asked instead of inventing a code
 fix. That is why Milestone 2 is based on the deployment conversation, not on a commit.
+
+---
+
+## Feedback round 1: fixes for the reviewer's eight points and the Alpha items — 2026-12-07
+
+**Tool(s) used:** Claude (claude.ai, Opus 5.5) working in a cloud copy of this repository on a
+local branch `feedback-round-1` (nothing pushed), with access to the Walch et al. dataset I
+downloaded to my computer.
+
+**What I asked for:** first an opinion on the reviewer's feedback and a step-by-step plan
+(Claude Doc "Sheepcounter — step-by-step plan"), then the implementation of the whole plan:
+the eight points, the visitor sandbox and rate limits, training on a real dataset, and the
+optional features (morning rating, diary helpers, weekly report, Samsung Health import). I
+asked it to ask me when something was unclear; it asked which dataset route, how to deliver
+the result and which optional features, and I switched the import format from Apple Health
+to Samsung Health.
+
+**What I kept as-is:** After the reviewer's check, a bug was found with entering and saving the number of steps. The checks showed that the backend was fine: the message came from the browser itself, because of step="100" in the HTML. The browser only accepted 0, 100, 200, 300 and so on as valid values. The AI changed step to 1, so any whole number is now accepted, which matches what the backend allows (0 to 100,000). I checked this change in frontend/index.html and kept it as-is.
+
+**What I changed or rejected, and why:** I decided to push to GitHub myself, because I wanted to check what the AI had done first. I also chose Samsung Health instead of Apple Health, because I think more people in South Korea use Samsung phones, including me, and I already knew the app.
+
+**Something the AI got wrong that I had to catch:** When I asked the AI for step-by-step instructions to push the changes, the instructions assumed the bundle file was in a specific folder (Downloads). When I ran the command, git could not find the file there.

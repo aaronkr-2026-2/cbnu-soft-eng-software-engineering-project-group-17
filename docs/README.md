@@ -18,6 +18,12 @@
 | [architecture/adr/001-stack.md](architecture/adr/001-stack.md) | ADR: Python/FastAPI + MongoDB + no-build frontend | week 13 |
 | [architecture/adr/002-data-source.md](architecture/adr/002-data-source.md) | ADR: CSV import + synthetic generator instead of live sync | week 13 |
 | [architecture/adr/003-sleep-staging.md](architecture/adr/003-sleep-staging.md) | ADR: rules + RandomForest, chosen by available signals | week 13 |
+| [architecture/adr/004-visitor-sandbox.md](architecture/adr/004-visitor-sandbox.md) | ADR: anonymous sandbox per visitor, storage caps, rate limits | week 10 (security) |
+| [architecture/adr/005-real-training-data.md](architecture/adr/005-real-training-data.md) | ADR: train the staging model on real Apple Watch nights | week 13 |
+| [data/walch.md](data/walch.md) | The real dataset: how to get it, conversion rules, evaluation, attribution | — |
+| [data/samsung-health.md](data/samsung-health.md) | Converting a Samsung Health export into a night | — |
+| [feedback/issues.md](feedback/issues.md) | Feedback round 1 turned into issues F1–F14 | feedback |
+| [feedback/round-1-changes.md](feedback/round-1-changes.md) | What changed for each point, how to check it, what is left for me | feedback |
 
 Outside this folder: [README.md](../README.md) (product vision, how to run, limitations),
 [ROADMAP.md](../ROADMAP.md) (MVP → Alpha → Beta → Final), [AI_LOG.md](../AI_LOG.md)

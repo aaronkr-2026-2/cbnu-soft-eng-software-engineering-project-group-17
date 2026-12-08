@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sheepcounter</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@500;600&display=swap">
@@ -34,33 +35,61 @@
         <a href="#insights">
           <span class="material-symbols-outlined" aria-hidden="true">insights</span><span>Insights</span>
         </a>
+        <a href="#report">
+          <span class="material-symbols-outlined" aria-hidden="true">summarize</span><span>Report</span>
+        </a>
         <a href="#diary">
           <span class="material-symbols-outlined" aria-hidden="true">edit_note</span><span>Diary</span>
         </a>
       </nav>
 
-      <p class="sidebar-foot label-mono">Student prototype<br>Demo data is synthetic</p>
+      <p class="sidebar-foot label-mono">Student prototype<br>Demo data is synthetic<br>Your data stays private to this browser and is deleted after 7 days</p>
     </aside>
 
     <div class="content">
       <header class="topbar">
         <span class="chip">Prototype &middot; not a medical device</span>
+        <div class="segmented" role="group" aria-label="View">
+          <button type="button" data-mode="simple" aria-pressed="true">Simple view</button>
+          <button type="button" data-mode="detailed" aria-pressed="false">Detailed view</button>
+        </div>
         <div class="toolbar">
           <button id="btn-demo" type="button">Load demo data</button>
           <label class="button secondary" for="file-import">Import CSV</label>
+          <a class="button ghost" href="sample_night.csv" download title="An example of the CSV format">Sample CSV</a>
           <input id="file-import" type="file" accept=".csv,text/csv" hidden>
           <button id="btn-clear" type="button" class="danger">Remove demo data</button>
         </div>
       </header>
 
       <div id="status" role="status" aria-live="polite"></div>
+      <p id="import-error" class="form-error" role="alert" hidden></p>
 
       <main>
         <section id="empty" class="card" hidden>
           <h2>No sleep data yet</h2>
-          <p>Load generated demo nights to explore the app, or import a CSV file with one night of heart rate
-            (and optionally HRV, SpO2, movement and breathing rate). See the README for the file format.</p>
-          <p class="muted">Demo data is simulated: any pattern you see in it was built into the generator.</p>
+          <p>Load generated demo nights to explore the app, or import a CSV file with one night of data from a
+            wearable. One row per measurement, 10 seconds to 1 minute apart:</p>
+          <div class="table-wrap">
+            <table class="format-table">
+              <thead><tr><th>Column</th><th>Required</th><th>Unit</th><th>Example</th></tr></thead>
+              <tbody>
+                <tr><td><code>timestamp</code></td><td>yes</td><td>date and time</td><td><code>2026-03-02T23:14:00</code></td></tr>
+                <tr><td><code>heart_rate</code></td><td>yes</td><td>beats per minute</td><td><code>58</code></td></tr>
+                <tr><td><code>hrv_rmssd</code></td><td>no</td><td>milliseconds</td><td><code>45.2</code></td></tr>
+                <tr><td><code>spo2</code></td><td>no</td><td>% blood oxygen</td><td><code>96</code></td></tr>
+                <tr><td><code>movement</code></td><td>no</td><td>activity index 0–100</td><td><code>3.5</code></td></tr>
+                <tr><td><code>resp_rate</code></td><td>no</td><td>breaths per minute</td><td><code>14</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="links">
+            <a href="sample_night.csv" download>Download a sample CSV</a>
+            <a href="https://github.com/aaronkr-2026-2/cbnu-soft-eng-software-engineering-project-group-17#csv-format" target="_blank" rel="noopener">Full format description</a>
+            <a href="https://github.com/aaronkr-2026-2/cbnu-soft-eng-software-engineering-project-group-17/blob/main/docs/data/samsung-health.md" target="_blank" rel="noopener">From a Galaxy Watch (Samsung Health)</a>
+          </p>
+          <p class="muted">Demo data is simulated: any pattern you see in it was built into the generator.
+            Everything you add is visible only in this browser and is deleted automatically after 7 days.</p>
         </section>
 
         <div id="dashboard" hidden>
@@ -74,8 +103,38 @@
                 <select id="night-select"></select>
               </label>
             </div>
+            <p id="headline" class="headline"></p>
             <div id="tiles" class="tiles"></div>
+            <h3 class="sub">What this means</h3>
+            <ul id="explain-list" class="explain"></ul>
+            <div class="rating">
+              <h3 class="sub">How rested did you feel the next morning?</h3>
+              <div id="rating-buttons" class="rating-buttons" role="group" aria-label="How rested did you feel">
+                <button type="button" data-rested="1" aria-pressed="false">1 · Exhausted</button>
+                <button type="button" data-rested="2" aria-pressed="false">2 · Tired</button>
+                <button type="button" data-rested="3" aria-pressed="false">3 · OK</button>
+                <button type="button" data-rested="4" aria-pressed="false">4 · Rested</button>
+                <button type="button" data-rested="5" aria-pressed="false">5 · Very rested</button>
+              </div>
+              <p class="muted small">Your ratings show whether the sleep score matches how you actually feel (see Insights).</p>
+            </div>
             <p id="method-note" class="notice"></p>
+            <details class="glossary">
+              <summary>What do these words mean?</summary>
+              <dl>
+                <dt>Sleep score</dt><dd>A summary of the night from 0 to 100, built from six parts: how long you slept, how much of the time in bed you were asleep, deep sleep, REM sleep, how fast you fell asleep and how long you were awake in the night.</dd>
+                <dt>Light sleep</dt><dd>Most of the night. The body relaxes and it is easy to wake up.</dd>
+                <dt>Deep sleep</dt><dd>The most restful stage, when the body recovers. It comes mostly in the first half of the night.</dd>
+                <dt>REM sleep</dt><dd>The dreaming stage: the brain is active while the body stays still. It helps memory and mood and comes mostly towards morning.</dd>
+                <dt>Efficiency</dt><dd>How much of the time in bed you were actually asleep.</dd>
+                <dt>Fell asleep after</dt><dd>Minutes from the start of the recording until you fell asleep.</dd>
+                <dt>Awake during night</dt><dd>Minutes you were awake after first falling asleep. Short awakenings are normal; most people do not remember them.</dd>
+                <dt>Heart-rate variability (HRV)</dt><dd>How much the time between heartbeats changes. Higher usually means the body is more relaxed.</dd>
+                <dt>SpO2</dt><dd>The oxygen level in your blood. For most people at rest it is 95-100%.</dd>
+                <dt>Desaturations per hour</dt><dd>How often the blood oxygen dipped by 3 points or more, per hour of sleep.</dd>
+                <dt>The stair-step chart</dt><dd>Shows which stage you were in each minute. A typical night goes through 4-6 cycles of light, deep and REM sleep, with short moments awake.</dd>
+              </dl>
+            </details>
           </section>
 
           <section class="card">
@@ -83,7 +142,7 @@
             <div class="chart-box"><canvas id="chart-hypno" aria-label="Sleep stages through the night"></canvas></div>
           </section>
 
-          <section class="grid two">
+          <section class="grid two detail-only">
             <article class="card">
               <h2><span class="material-symbols-outlined" aria-hidden="true">favorite</span>Heart rate and blood oxygen</h2>
               <div class="chart-box"><canvas id="chart-vitals" aria-label="Heart rate and SpO2 through the night"></canvas></div>
@@ -108,17 +167,20 @@
           <section id="alarm" class="card">
             <h2><span class="material-symbols-outlined" aria-hidden="true">alarm</span>Smart alarm</h2>
             <p class="muted">Replays this night: picks the first moment of light sleep inside your wake-up window.</p>
-            <form id="alarm-form" class="row wrap">
+            <form id="alarm-form" class="row wrap" novalidate>
               <label>Window starts <input id="alarm-start" type="datetime-local" required></label>
               <label>Window ends <input id="alarm-end" type="datetime-local" required></label>
               <button type="submit">Simulate</button>
             </form>
+            <p class="muted small">The window can be up to 90 minutes long and must lie inside the recorded night.</p>
+            <p id="alarm-error" class="form-error" role="alert" hidden></p>
             <div id="alarm-result" class="result"></div>
           </section>
 
           <section id="insights" class="grid two">
             <article class="card">
               <h2><span class="material-symbols-outlined" aria-hidden="true">insights</span>Insights</h2>
+              <p id="rating-check" class="lead"></p>
               <div id="correlations" class="table-wrap"></div>
               <p id="disclaimer" class="muted small"></p>
             </article>
@@ -128,14 +190,32 @@
             </article>
           </section>
 
+          <section id="report" class="card">
+            <div class="panel-head">
+              <div>
+                <div class="label-mono">Weekly report</div>
+                <h2 id="report-title">This week</h2>
+              </div>
+              <button id="btn-print" type="button" class="secondary">Print or save as PDF</button>
+            </div>
+            <p id="report-summary" class="lead"></p>
+            <div id="report-table" class="table-wrap"></div>
+            <div id="report-extra"></div>
+          </section>
+
           <section id="diary" class="card">
             <h2><span class="material-symbols-outlined" aria-hidden="true">edit_note</span>Daily context</h2>
             <p class="muted">What happened during the day before the night. The more days you add, the more patterns the insights can find.</p>
+            <div class="strip-head">
+              <span id="diary-count" class="muted small"></span>
+              <span class="legend small"><i class="dot entry"></i> diary entry <i class="dot night"></i> recorded night</span>
+            </div>
+            <div id="diary-strip" class="strip" aria-label="Diary entries in the last 14 days"></div>
             <form id="context-form" class="row wrap">
               <label>Day <input id="ctx-date" type="date" required></label>
-              <label>Steps <input id="ctx-steps" type="number" min="0" max="100000" step="100"></label>
-              <label>Caffeine after 14:00 (drinks) <input id="ctx-caffeine" type="number" min="0" max="20" step="1"></label>
-              <label>Alcohol (units) <input id="ctx-alcohol" type="number" min="0" max="30" step="1"></label>
+              <label>Steps <input id="ctx-steps" type="number" min="0" max="100000" step="1" inputmode="numeric" placeholder="e.g. 6500"></label>
+              <label>Caffeine after 14:00 (drinks) <input id="ctx-caffeine" type="number" min="0" max="20" step="0.5" inputmode="decimal" placeholder="e.g. 1"></label>
+              <label>Alcohol (units) <input id="ctx-alcohol" type="number" min="0" max="30" step="0.5" inputmode="decimal" placeholder="e.g. 0"></label>
               <label>Stress
                 <select id="ctx-stress">
                   <option value="">-</option>
@@ -143,8 +223,11 @@
                 </select>
               </label>
               <label class="check"><input id="ctx-workout" type="checkbox"> Hard workout within 3 h of bed</label>
+              <button type="button" id="btn-same" class="secondary">Same as the day before</button>
               <button type="submit">Save</button>
             </form>
+            <p id="context-error" class="form-error" role="alert" hidden></p>
+            <p id="context-hint" class="notice" hidden></p>
           </section>
         </div>
       </main>
@@ -153,8 +236,12 @@
         <p class="small">Sheepcounter is a student prototype for general wellness information. It is not a medical device and
           cannot diagnose or treat any condition. Talk to a doctor about health concerns.</p>
         <details id="model-details">
-          <summary class="small">About the sleep-stage model</summary>
-          <pre id="model-info" class="small"></pre>
+          <summary class="small">How are sleep stages estimated?</summary>
+          <p id="model-info" class="small"></p>
+          <details class="model-tech">
+            <summary class="small">Technical details</summary>
+            <div id="model-numbers" class="table-wrap"></div>
+          </details>
         </details>
       </footer>
     </div>

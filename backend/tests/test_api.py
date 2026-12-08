@@ -12,10 +12,30 @@ def test_health(client):
     assert client.get("/api/health").json() == {"status": "ok"}
 
 
+def test_api_responses_report_server_time(client):
+    """Issue F9: the time the server spent is visible in DevTools (Network -> Timing)."""
+    assert client.get("/api/nights").headers["server-timing"].startswith("app;dur=")
+    assert "server-timing" not in client.get("/").headers  # static files are not measured
+
+
+def test_seeding_twice_replaces_the_demo_nights(client):
+    client.post("/api/demo/seed", json={"nights": 5, "seed": 1})
+    client.post("/api/demo/seed", json={"nights": 5, "seed": 2})
+    assert len(client.get("/api/nights").json()) == 5
+    assert len(client.get("/api/context").json()) == 5
+
+
 def test_frontend_is_served_at_the_root(client):
     response = client.get("/")
     assert response.status_code == 200
     assert "Sheepcounter" in response.text
+
+
+def test_sample_csv_is_served_and_can_be_imported(client):
+    response = client.get("/sample_night.csv")
+    assert response.status_code == 200
+    assert response.text.startswith("timestamp,heart_rate")
+    assert upload(client, response.content).status_code == 200
 
 
 # ----- import ------------------------------------------------------------------------
@@ -135,6 +155,15 @@ def test_smart_alarm_rejects_a_window_outside_the_night(client, sample_nights):
     assert "outside" in response.json()["detail"]
 
 
+def test_smart_alarm_rejects_an_end_before_the_start(client, sample_nights):
+    night_id = upload(client, csv_bytes(sample_nights[0]["data"])).json()["id"]
+    stored = client.get(f"/api/nights/{night_id}").json()
+    start, end = stored["epochs"][40]["t"], stored["epochs"][10]["t"]
+    response = client.post(f"/api/nights/{night_id}/smart-alarm", json={"window_start": start, "window_end": end})
+    assert response.status_code == 422
+    assert "after it starts" in response.json()["detail"]
+
+
 # ----- demo data and analytics -----------------------------------------------------------------
 
 def test_seed_creates_nights_and_their_context(client):
@@ -156,7 +185,8 @@ def test_clearing_demo_data_keeps_imported_nights_and_user_context(client, sampl
 
 def test_insights_on_an_empty_database(client):
     body = client.get("/api/insights").json()
-    assert body == {"nights_analyzed": 0, "correlations": [], "recommendations": [], "disclaimer": body["disclaimer"]}
+    assert body == {"nights_analyzed": 0, "correlations": [], "recommendations": [], "pattern_notes": [], "rating_check": None,
+                    "disclaimer": body["disclaimer"]}
 
 
 def test_insights_after_seeding_has_correlations_and_recommendations(client):
@@ -167,6 +197,19 @@ def test_insights_after_seeding_has_correlations_and_recommendations(client):
     factors = {c["factor"] for c in body["correlations"]}
     assert {"caffeine_cups", "alcohol_units", "stress"} <= factors
     assert all(-1 <= c["r"] <= 1 for c in body["correlations"])
+
+
+def test_reviewer_scenario_through_the_api(client):
+    """Feedback round 1, point 8: ten days of heavy habits must not end in 'keep your routine'."""
+    client.post("/api/demo/seed", json={"nights": 10, "seed": 4})
+    for night in client.get("/api/nights").json():
+        heavy = {"steps": 100, "caffeine_cups": 5, "alcohol_units": 5, "stress": 5}
+        assert client.put(f"/api/context/{night['night_date']}", json=heavy).status_code == 200
+    body = client.get("/api/insights").json()
+    found = {r["id"] for r in body["recommendations"]}
+    assert {"several-habits", "late-caffeine", "alcohol", "high-stress", "low-activity"} <= found
+    assert "on-track" not in found
+    assert any("same value on every logged day" in note for note in body["pattern_notes"])
 
 
 def test_forecast_is_empty_without_data_and_filled_after_seeding(client):
@@ -182,3 +225,9 @@ def test_model_info_reports_how_the_model_was_trained(client):
     assert body["trained_on"] == "synthetic"
     assert 0 < body["accuracy"] <= 1
     assert body["features"]
+
+
+def test_model_info_is_plain_text_and_hides_the_library_version(client):
+    body = client.get("/api/model-info").json()
+    assert "sklearn_version" not in body
+    assert "simulated" in body["summary_text"]

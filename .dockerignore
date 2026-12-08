@@ -8,3 +8,4 @@ backend/app/model_store/
 .env
 docs/
 *.md
+data/

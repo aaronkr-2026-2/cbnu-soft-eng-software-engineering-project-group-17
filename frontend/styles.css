@@ -176,6 +176,18 @@ input:focus, select:focus { border-color: var(--primary); }
 .pill.attention { color: var(--warn); }
 .pill.advice { color: var(--info); }
 .pill.insight { color: var(--good); }
+.pill.guideline { color: var(--stage-rem); }
+
+.rec-group {
+  margin: 20px 0 10px;
+  color: var(--muted);
+  font: 400 11px/14px var(--font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.rec-group:first-child { margin-top: 0; }
+.notes { margin: 12px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
+.notes li + li { margin-top: 6px; }
 
 .breakdown { display: grid; gap: 12px; }
 .bar-row {
@@ -242,8 +254,39 @@ td { font-variant-numeric: tabular-nums; }
   margin: 8px 0;
 }
 
-#status { min-height: 20px; color: var(--muted); font: 12px/20px var(--font-mono); }
+#status {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  min-height: 28px;
+  padding: 4px 0;
+  border-bottom: 1px solid transparent;
+  background: var(--bg);
+  color: var(--muted);
+  font: 12px/20px var(--font-mono);
+}
+#status:not(:empty) { border-bottom-color: var(--line); }
 #status.error { color: var(--bad); }
+
+.form-error {
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--bad);
+  border-radius: var(--radius-sm);
+  background: rgba(244, 63, 94, 0.08);
+  color: var(--bad);
+  font-size: 13px;
+}
+
+a { color: var(--accent); }
+.links { display: flex; flex-wrap: wrap; gap: 16px; }
+.format-table code, .notice code { font: 12px var(--font-mono); color: var(--text); }
+button.ghost, .button.ghost {
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.08);
+  color: var(--muted);
+  text-decoration: none;
+}
 
 pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 var(--font-mono); }
 
@@ -346,6 +389,9 @@ section[id] { scroll-margin-top: 24px; }
 
 footer {margin-top: 32px; color: var(--muted); font-size: 13px; }
 footer summary {cursor: pointer; }
+footer #model-info { max-width: 72ch; color: var(--text); }
+.model-tech { margin-top: 8px; }
+.model-tech th { width: 160px; }
 
 /* ======== 5. Night detail ======== */
 .panel-head {
@@ -406,8 +452,87 @@ font-size: 13px;
 }
 .notice:empty { display: none; }
 
+/* plain-language explanation (feedback round 1, point 5) */
+.headline { margin: 0 0 20px; font: 500 18px/1.5 var(--font-head); }
+.lead { margin: 0 0 12px; font-size: 15px; }
+h3.sub { margin: 20px 0 8px; }
+.explain, .sentences { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 14px; }
+.explain li, .sentences li { position: relative; padding-left: 20px; }
+.explain li::before, .sentences li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 7px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.explain li.light-green::before { background: var(--good); }
+.explain li.light-yellow::before { background: var(--warn); }
+.explain li.light-red::before { background: var(--bad); }
+.sentences li::before { background: var(--accent); }
+
+.tile .verdict { font-size: 12px; font-weight: 500; }
+.tile.light-green { border-color: rgba(52, 211, 153, 0.35); }
+.tile.light-green .verdict { color: var(--good); }
+.tile.light-yellow { border-color: rgba(245, 158, 11, 0.45); }
+.tile.light-yellow .verdict { color: var(--warn); }
+.tile.light-red { border-color: rgba(244, 63, 94, 0.5); }
+.tile.light-red .verdict { color: var(--bad); }
+
+.glossary, .stats { margin-top: 16px; font-size: 14px; }
+.glossary summary, .stats summary { cursor: pointer; color: var(--accent); }
+.glossary dl { display: grid; grid-template-columns: minmax(140px, 200px) 1fr; gap: 8px 16px; margin: 12px 0 0; }
+.glossary dt { font-weight: 500; }
+.glossary dd { margin: 0; color: var(--muted); }
+
+.segmented { display: inline-flex; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); }
+.segmented button { height: 32px; padding: 0 14px; border-radius: 999px; background: transparent; color: var(--muted); }
+.segmented button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+body.simple .detail-only { display: none !important; }
+
+/* morning rating (F11) */
+.rating-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+.rating-buttons button { background: var(--surface-2); border-color: rgba(255, 255, 255, 0.08); color: var(--text); }
+.rating-buttons button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+
+/* diary strip (F12) */
+.strip-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin: 4px 0 8px; }
+.legend { color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+.dot.entry { background: var(--accent); }
+.dot.night { border: 2px solid var(--tertiary); }
+.strip { display: grid; grid-template-columns: repeat(14, minmax(28px, 1fr)); gap: 6px; margin-bottom: 16px; }
+.strip .day {
+  height: 34px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font: 12px var(--font-mono);
+}
+.strip .day.entry { background: var(--accent); color: var(--accent-text); }
+.strip .day.night { border-color: var(--tertiary); }
+.strip .day.current { outline: 2px solid var(--text); outline-offset: 2px; }
+
+/* weekly report (F13) */
+table.report th:first-child { width: 30%; }
+table.report tbody th { color: var(--text); font: 500 13px var(--font-body); text-transform: none; letter-spacing: 0; }
+
 .chart-box { position: relative; height: 280px; }
 .chart-box.short { height: 240px;} 
+
+/* ========== 8. Print ========== */
+@media print {
+  :root { color-scheme: light; --bg: #fff; --card: #fff; --surface-2: #f3f4f6; --text: #111; --muted: #444; --line: #ddd; --accent: #3730a3; }
+  .sidebar, .topbar, #status, .form-error, footer details, .segmented { display: none !important; }
+  .app { display: block; }
+  .card { border-color: #ccc; break-inside: avoid; }
+  /* "Print or save as PDF" in the report prints only the report */
+  body.print-report main > *:not(#dashboard), body.print-report #dashboard > *:not(#report), body.print-report #btn-print { display: none !important; }
+}
 
 /* ========== 9. Mobile ========== */
 @media (max-width: 767px) {
@@ -450,6 +575,8 @@ font-size: 13px;
   .card { padding: 16px; }
 
   .tiles { grid-template-columns: repeat(2, 1fr); }
+  .strip { grid-template-columns: repeat(7, 1fr); }
+  .nav a { padding: 6px 6px; font-size: 10px; }
   .tile.score { grid-column: 1 / -1; grid-row: auto; }
 
   .chart-box { height: 220px; }
@@ -459,5 +586,7 @@ font-size: 13px;
   .bar-row .bar { grid-column: 1 / -1; grid-row: 2; }
 
   input, select { font-size: 16px; }
+  .glossary dl { grid-template-columns: 1fr; gap: 2px; }
+  .glossary dd { margin-bottom: 8px; }
   .row label { flex: 1 1 140px; }
 }

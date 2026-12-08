@@ -56,6 +56,18 @@ def test_alarm_window_must_end_after_start():
         simulate_alarm(epochs(["deep"] * 5), *window("06:04", "06:00"))
 
 
+def test_alarm_window_of_zero_length_is_rejected():
+    with pytest.raises(ValueError, match="after"):
+        simulate_alarm(epochs(["light"] * 5), *window("06:02", "06:02"))
+
+
+def test_alarm_window_longer_than_limit_is_rejected():
+    eps = epochs(["light"] * 120)
+    assert simulate_alarm(eps, *window("06:00", "07:30"))["smart_alarm"]["time"] == "2026-03-02T06:00"  # exactly 90 min: allowed
+    with pytest.raises(ValueError, match="at most 90 minutes"):
+        simulate_alarm(eps, *window("06:00", "07:31"))
+
+
 def test_alarm_ignores_timezone_info():
     a = datetime.fromisoformat("2026-03-02T06:00:00+09:00")
     b = datetime.fromisoformat("2026-03-02T06:04:00+09:00")
@@ -64,11 +76,12 @@ def test_alarm_ignores_timezone_info():
 
 # ----- insights ---------------------------------------------------------------------
 
-def fake_night(day: int, score=80, tst=450, start=None, odi=0.0, deep=15.0, latency=10, eff=0.92) -> dict:
+def fake_night(day: int, score=80, tst=450, start=None, odi=0.0, deep=15.0, latency=10, eff=0.92, waso=10) -> dict:
     return {
         "night_date": f"2026-03-{day:02d}",
         "start": start or f"2026-03-{day:02d}T23:00",
-        "summary": {"score": score, "total_sleep_min": tst, "deep_pct": deep, "sleep_latency_min": latency, "efficiency": eff, "odi": odi},
+        "summary": {"score": score, "total_sleep_min": tst, "deep_pct": deep, "sleep_latency_min": latency, "efficiency": eff,
+                    "odi": odi, "waso_min": waso},
     }
 
 
@@ -134,10 +147,76 @@ def test_oxygen_rule_needs_repeated_nights():
     assert rec["level"] == "attention" and "doctor" in rec["text"] and "2 of the last 7" in rec["evidence"]
 
 
+HEAVY = {"steps": 100, "caffeine_cups": 5, "alcohol_units": 5, "stress": 5}
+
+
 def test_every_recommendation_explains_itself():
     nights = [fake_night(d, tst=330, deep=5.0, latency=45, eff=0.8) for d in range(1, 8)]
-    for rec in build_insights(nights, {})["recommendations"]:
-        assert rec["evidence"] and rec["text"] and rec["title"]
+    ctx = {n["night_date"]: HEAVY for n in nights}
+    recs = build_insights(nights, ctx)["recommendations"]
+    assert len(recs) >= 9  # 4 sleep rules + 4 guideline rules + the summary
+    for rec in recs:
+        assert rec["evidence"] and rec["text"] and rec["title"] and rec["group"] in {"sleep", "habits", "patterns"}
+
+
+# ----- guideline rules on the daily context (feedback round 1, point 8) ------------------
+
+def test_reviewer_scenario_heavy_habits_trigger_guideline_rules():
+    nights = [fake_night(d) for d in range(1, 11)]
+    ctx = {n["night_date"]: HEAVY for n in nights}
+    found = ids(build_insights(nights, ctx)["recommendations"])
+    assert {"late-caffeine", "alcohol", "high-stress", "low-activity", "several-habits"} <= found
+    assert "on-track" not in found
+
+
+def test_alcohol_evidence_is_hand_calculated():
+    nights = [fake_night(d) for d in range(1, 8)]
+    ctx = {n["night_date"]: {"alcohol_units": 3} for n in nights}  # 3 a day = 21 a week > 14
+    rec = next(r for r in build_insights(nights, ctx)["recommendations"] if r["id"] == "alcohol")
+    assert "about 21 units a week" in rec["evidence"] and rec["group"] == "habits"
+
+
+def test_two_units_a_day_is_within_the_alcohol_guideline():
+    nights = [fake_night(d) for d in range(1, 8)]
+    ctx = {n["night_date"]: {"alcohol_units": 2} for n in nights}  # 14 a week: not above the guideline
+    assert "alcohol" not in ids(build_insights(nights, ctx)["recommendations"])
+
+
+def test_moderate_habits_trigger_no_guideline_rule():
+    nights = [fake_night(d) for d in range(1, 8)]
+    ctx = {n["night_date"]: {"steps": 8000, "caffeine_cups": 0, "alcohol_units": 1, "stress": 2} for n in nights}
+    assert ids(build_insights(nights, ctx)["recommendations"]) == {"on-track"}
+
+
+def test_guideline_rules_need_enough_logged_days():
+    nights = [fake_night(d) for d in range(1, 8)]
+    ctx = {n["night_date"]: HEAVY for n in nights[-2:]}  # only 2 logged days
+    assert ids(build_insights(nights, ctx)["recommendations"]) == {"on-track"}
+
+
+def test_caffeine_rule_counts_days_not_cups():
+    nights = [fake_night(d) for d in range(1, 9)]
+    cups = [0, 0, 0, 0, 0, 1, 1, 1]  # last 7 nights: 3 of 7 days with late caffeine -> below half
+    ctx = {n["night_date"]: {"caffeine_cups": c} for n, c in zip(nights, cups)}
+    assert "late-caffeine" not in ids(build_insights(nights, ctx)["recommendations"])
+    cups = [0, 0, 0, 1, 1, 1, 1, 0]  # last 7: 4 of 7 days
+    ctx = {n["night_date"]: {"caffeine_cups": c} for n, c in zip(nights, cups)}
+    assert "late-caffeine" in ids(build_insights(nights, ctx)["recommendations"])
+
+
+def test_pattern_notes_explain_constant_values_and_too_few_nights():
+    nights = [fake_night(d, score=70 + d) for d in range(1, 11)]
+    ctx = {n["night_date"]: {"caffeine_cups": 2, "steps": 1000 * i} for i, n in enumerate(nights)}
+    notes = " ".join(build_insights(nights, ctx)["pattern_notes"])
+    assert "Caffeinated drinks after 14:00: the same value on every logged day" in notes
+    assert "Steps during the day: 10 nights so far" in notes
+    assert "Not logged yet: Alcohol (units), Stress level (1-5)" in notes
+
+
+def test_pattern_notes_count_logged_nights():
+    nights = [fake_night(d) for d in range(1, 11)]
+    ctx = {n["night_date"]: {"stress": i % 5 + 1} for i, n in enumerate(nights[:4])}
+    assert any("Stress level (1-5): logged on 4 night(s)" in note for note in build_insights(nights, ctx)["pattern_notes"])
 
 
 # ----- forecast ------------------------------------------------------------------------

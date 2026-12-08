@@ -1,0 +1,205 @@
+{
+  "trained_on": "walch-2019",
+  "dataset": {
+    "name": "Walch et al. (2019), Apple Watch + polysomnography",
+    "url": "https://doi.org/10.13026/hmhs-py35",
+    "licence": "Open Data Commons Attribution License v1.0"
+  },
+  "subjects": 29,
+  "scored_minutes": 12455,
+  "rejected_by_parser": [
+    "1066528: Heart rate has a gap longer than 3 minutes (first at 2019-01-02 06:23). Please split the file into separate sleep sessions or fix the gap.",
+    "7749105: Heart rate has a gap longer than 3 minutes (first at 2019-01-02 00:05). Please split the file into separate sleep sessions or fix the gap."
+  ],
+  "evaluation": "5-fold cross-validation grouped by person",
+  "accuracy": 0.593,
+  "cohen_kappa": 0.388,
+  "recall_by_stage": {
+    "wake": 0.534,
+    "light": 0.588,
+    "deep": 0.575,
+    "rem": 0.645
+  },
+  "confusion_matrix": {
+    "labels": [
+      "wake",
+      "light",
+      "deep",
+      "rem"
+    ],
+    "rows_true_cols_predicted": [
+      [
+        668,
+        283,
+        31,
+        268
+      ],
+      [
+        466,
+        4021,
+        1012,
+        1345
+      ],
+      [
+        44,
+        527,
+        989,
+        161
+      ],
+      [
+        227,
+        603,
+        107,
+        1703
+      ]
+    ]
+  },
+  "baselines": {
+    "always_light": {
+      "accuracy": 0.549,
+      "cohen_kappa": 0.0,
+      "recall_by_stage": {
+        "wake": 0.0,
+        "light": 1.0,
+        "deep": 0.0,
+        "rem": 0.0
+      },
+      "confusion_matrix": {
+        "labels": [
+          "wake",
+          "light",
+          "deep",
+          "rem"
+        ],
+        "rows_true_cols_predicted": [
+          [
+            0,
+            1250,
+            0,
+            0
+          ],
+          [
+            0,
+            6844,
+            0,
+            0
+          ],
+          [
+            0,
+            1721,
+            0,
+            0
+          ],
+          [
+            0,
+            2640,
+            0,
+            0
+          ]
+        ]
+      }
+    },
+    "rules": {
+      "accuracy": 0.494,
+      "cohen_kappa": 0.168,
+      "recall_by_stage": {
+        "wake": 0.223,
+        "light": 0.606,
+        "deep": 0.104,
+        "rem": 0.586
+      },
+      "confusion_matrix": {
+        "labels": [
+          "wake",
+          "light",
+          "deep",
+          "rem"
+        ],
+        "rows_true_cols_predicted": [
+          [
+            279,
+            470,
+            69,
+            432
+          ],
+          [
+            44,
+            4146,
+            1185,
+            1469
+          ],
+          [
+            5,
+            1411,
+            179,
+            126
+          ],
+          [
+            6,
+            1029,
+            59,
+            1546
+          ]
+        ]
+      }
+    },
+    "model_trained_on_simulated_nights": {
+      "accuracy": 0.317,
+      "cohen_kappa": 0.078,
+      "recall_by_stage": {
+        "wake": 0.163,
+        "light": 0.14,
+        "deep": 0.168,
+        "rem": 0.947
+      },
+      "confusion_matrix": {
+        "labels": [
+          "wake",
+          "light",
+          "deep",
+          "rem"
+        ],
+        "rows_true_cols_predicted": [
+          [
+            204,
+            453,
+            105,
+            488
+          ],
+          [
+            23,
+            960,
+            712,
+            5149
+          ],
+          [
+            8,
+            545,
+            289,
+            879
+          ],
+          [
+            14,
+            117,
+            9,
+            2500
+          ]
+        ]
+      }
+    }
+  },
+  "features": [
+    "hr_rel",
+    "hr_std_5",
+    "hr_std_15",
+    "mov_5",
+    "mov_15",
+    "night_frac"
+  ],
+  "required_columns": [
+    "heart_rate",
+    "movement"
+  ],
+  "sklearn_version": "1.9.1",
+  "warning": "Tested on 29 healthy adults with one watch model (people with sleep apnoea were excluded from the dataset). A watch cannot measure brain activity; expect errors, especially between REM and light sleep."
+}

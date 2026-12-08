@@ -82,6 +82,24 @@ def load_or_train() -> dict:
     return train_and_save()
 
 
+def load_real_model() -> dict | None:
+    """The model trained on real recordings (scripts/train_real_model.py), or None if it cannot be used.
+
+    The file is committed to the repository by this project's own training script, so loading
+    it with joblib (pickle) is acceptable. It is skipped when scikit-learn's version differs
+    from the one it was saved with, because pickled models are not portable across versions
+    (the version is pinned in requirements.txt for that reason).
+    """
+    path = config.REAL_MODEL_PATH
+    if path is None or not Path(path).exists():
+        return None
+    try:
+        bundle = joblib.load(path)
+    except Exception:  # noqa: BLE001 - unreadable file: fall back to the synthetic model
+        return None
+    return bundle if bundle["metrics"].get("sklearn_version") == sklearn.__version__ else None
+
+
 if __name__ == "__main__":
     result = train_and_save()
     print(json.dumps(result["metrics"], indent=2))

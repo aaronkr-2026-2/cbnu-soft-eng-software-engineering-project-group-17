@@ -15,6 +15,9 @@ from datetime import datetime
 # Higher = easier to wake up. REM is in between; deep sleep is the worst moment.
 READINESS = {"wake": 3, "light": 2, "rem": 1, "deep": 0}
 GOOD_ENOUGH = 2
+# A smart alarm chooses a moment inside a short window before the latest acceptable wake-up
+# time; commercial smart alarms use 10-90 minutes. A longer window is almost certainly a typo.
+MAX_WINDOW_MIN = 90
 
 
 def _naive(value: datetime) -> datetime:
@@ -24,8 +27,10 @@ def _naive(value: datetime) -> datetime:
 def simulate_alarm(epochs: list[dict], window_start: datetime, window_end: datetime) -> dict:
     """`epochs` are stored night epochs ({'t': iso, 'stage': ..., ...}). Raises ValueError for bad windows."""
     start, end = _naive(window_start), _naive(window_end)
-    if end < start:
+    if end <= start:
         raise ValueError("The window must end after it starts.")
+    if (end - start).total_seconds() > MAX_WINDOW_MIN * 60:
+        raise ValueError(f"The window can be at most {MAX_WINDOW_MIN} minutes long.")
 
     candidates = [e for e in epochs if start <= datetime.fromisoformat(e["t"]) <= end]
     if not candidates:

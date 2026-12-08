@@ -270,3 +270,29 @@ Two details worth pointing at:
 6. Why does a night with no sleep score 0 — and what did it score before?
 7. Why is `alarm.py` a pure function?
 8. What breaks if the app is put on a public URL today? (Everything: no auth, health data.)
+
+Answers that changed in feedback round 1 (December 2026): question 3 — the model trained on
+real nights needs only heart rate and movement, and the bundle says so in
+`metrics["required_columns"]`; question 5 — the 0.90 is still what it was, but the honest
+number now is κ 0.39 on real people (`docs/data/walch.md`); question 8 — visitors are kept
+apart by a cookie sandbox, which is isolation, not authentication (ADR 004).
+
+---
+
+## Added in feedback round 1
+
+| Module | What it does | The question to expect |
+|---|---|---|
+| `owner.py` | Middleware that gives each browser a random id in an `HttpOnly` cookie; `get_owner` dependency | Why is this not authentication? What happens when someone clears cookies? |
+| `repository.py` | Every query now filters on `owner_id`; `save_demo` writes 28 nights with 4 calls | How would you prove no query forgets the owner? (All queries live in this one file.) |
+| `capacity.py` | Caps: 120 nights per visitor, 5000 in total | Why is the total cap the one that protects the database? |
+| `ratelimit.py` | Fixed one-minute windows, per address and in total, in memory | Why can the address be faked behind Render, and why is that acceptable here? |
+| `db.py` | Compound unique indexes, TTL index on `expires_at`, removal of pre-sandbox documents | What does `expireAfterSeconds=0` mean? |
+| `services/explain.py` | Headline, Good / Could be better / Needs attention, forecast and model sentences | Why does the traffic light come from `score_breakdown` instead of new thresholds? |
+| `services/insights.py` | Guideline rules on the diary, `pattern_notes`, `rating_check`, sentences per correlation | Why did the reviewer's 10 heavy days trigger nothing before? (No rule read the diary; constant values cannot correlate.) |
+| `services/report.py` | This week vs the week before, with a noise threshold per metric | Why the last 7 days and not the calendar week? |
+| `services/walch.py` | Converts the Walch dataset: stage mapping, minute labels, movement index | Why the standard deviation of the magnitude and not the mean? |
+| `services/real_training.py` | GroupKFold per person, baselines, saves the bundle | Why group by person? What would splitting by minutes do to the score? |
+| `services/staging.py` | Two models: `real` for imports, `synthetic` for demo nights | Why do demo nights not use the better model? |
+| `services/samsung_health.py` | One night from a Samsung Health export; UTC + `time_offset` → local time | Why does it refuse a night measured every 10 minutes instead of interpolating? |
+| `frontend/app.js` | `run(…, errorId)`, optimistic removal, Simple / Detailed view, rating, diary strip, report | Why is the removal optimistic but still sent to the server? |
