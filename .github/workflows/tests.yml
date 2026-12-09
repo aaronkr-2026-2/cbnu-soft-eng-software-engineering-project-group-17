@@ -1,0 +1,39 @@
+# Runs the linter and the whole test suite on every push and every pull request.
+# The tests use an in-memory fake MongoDB (mongomock), so no database or secrets are needed here.
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"] # 3.12 is what the Dockerfile uses on Render
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements-dev.txt
+          pip install ruff
+
+      - name: Lint (real errors only - syntax errors and undefined names)
+        run: ruff check .. --select E9,F63,F7,F82
+
+      - name: Run tests
+        run: pytest -v
