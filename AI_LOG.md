@@ -135,3 +135,29 @@ to Samsung Health.
 **What I changed or rejected, and why:** I decided to push to GitHub myself, because I wanted to check what the AI had done first. I also chose Samsung Health instead of Apple Health, because I think more people in South Korea use Samsung phones, including me, and I already knew the app.
 
 **Something the AI got wrong that I had to catch:** When I asked the AI for step-by-step instructions to push the changes, the instructions assumed the bundle file was in a specific folder (Downloads). When I ran the command, git could not find the file there.
+
+---
+
+## Dataset doc fix: the missing docs/data/walch.md — 2026-12-10
+
+**Tool(s) used:** Claude (claude.ai, Opus 5.5), reading this repository and the dataset's
+PhysioNet page.
+
+**What I asked for:** the link to the Walch et al. dataset for my final presentation, because
+the professor asked us to add it. While looking for it, Claude noticed that the README, ADR 005
+and several code comments link to `docs/data/walch.md`, but that file is not in the repository,
+so the link in the README opens a 404 page. I asked Claude to fix it in a pull request with
+only my name on the commit, and to add this entry.
+
+**What I kept as-is:** the dataset, the model and all the code. This change only touches
+`.gitignore`, the new `docs/data/walch.md` and this log.
+
+**What I changed or rejected, and why:** nothing rejected. The fix goes through a branch and a
+pull request like every other change, so I can review it before I merge it.
+
+**Something the AI got wrong that I had to catch:** the bug came from the AI's own change in
+feedback round 1. To keep the 2.2 GB download out of git, Claude added the rule `data/` to
+`.gitignore`. Without a leading slash, Git ignores every folder named `data`, including
+`docs/data/`, so the dataset doc it wrote was never committed, and neither of us noticed for
+three days. I did not catch it myself: Claude found it on 2026-12-10. The fix is `/data/`,
+which only ignores the folder in the repository root.
