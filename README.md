@@ -257,3 +257,6 @@ Architecture diagrams and the critique of the current design are in
 This project is built with AI assistance, as the course allows and requires to be disclosed.
 Every session is logged in [AI_LOG.md](AI_LOG.md), and the conventions given to AI tools are
 in [AGENTS.md](AGENTS.md).
+## Support
+
+For questions, feedback, or issues, please contact the project team or open a GitHub issue.

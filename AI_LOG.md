@@ -161,3 +161,12 @@ feedback round 1. To keep the 2.2 GB download out of git, Claude added the rule 
 `docs/data/`, so the dataset doc it wrote was never committed, and neither of us noticed for
 three days. I did not catch it myself: Claude found it on 2026-12-10. The fix is `/data/`,
 which only ignores the folder in the repository root.
+## README documentation update
+
+**Tool(s) used:** ChatGPT.
+
+**What I asked for:** Help improving the README documentation.
+
+**What I changed:** Added a short Support section to guide users who need help.
+
+**What I learned:** How to make project documentation clearer.
